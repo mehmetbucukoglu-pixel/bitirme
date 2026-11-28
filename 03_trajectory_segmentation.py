@@ -17,9 +17,12 @@ TRANSFORMER_WGS84_TO_AEQD = Transformer.from_crs("EPSG:4326", MARMARA_AEQD_CRS, 
 # WGS84 (boylam, enlem). Uçlardan sonraki değer kapının Marmara'ya göre
 # hangi tarafta olduğunu, son değer Marmara'ya girişte segment başlatmayı belirtir.
 VIRTUAL_GATES = (
-    ("GATE-CANAKKALE", "Çanakkale Boğazı Kapısı", (26.99651, 40.56754), (27.07985, 40.44217), -1, True),
+    # Çanakkale Boğazı Kapısı: +4 km doğuya kaydırıldı ve karadan karaya uzatıldı
+    ("GATE-CANAKKALE", "Çanakkale Boğazı Kapısı", (27.0150, 40.6100), (27.1550, 40.4000), -1, True),
+    # İstanbul Boğazı Kapısı (2 km kuzey tamponu ile)
     ("GATE-ISTANBUL", "İstanbul Boğazı Kapısı", (28.95296, 41.02112), (29.02600, 40.99345), 1, True),
-    ("GATE-IZMIT", "İzmit Körfezi Kapısı", (29.50841, 40.78865), (29.51127, 40.71913), 1, False),
+    # İzmit Körfezi Kapısı (Osmangazi Köprüsü): bitişte normal çalışır, limandan çıkışı bölmez
+    ("GATE-IZMIT", "İzmit Körfezi Kapısı (Osmangazi Köprüsü)", (29.5140, 40.7740), (29.5180, 40.7350), 1, False),
 )
 
 
@@ -40,9 +43,12 @@ def load_marmara_ports(excel_path="Marmara_Final_Liman_Listesi.xlsx"):
         raise FileNotFoundError(f"Liman listesi bulunamadı: {excel_path}")
 
     if excel_path.lower().endswith(".csv"):
-        # Fine-tune edilmiş liman listesi (port_code, port_name, lat, lon, radius_m)
+        # Fine-tune edilmiş liman listesi (port_code, port_name, lat, lon, radius_m, [semi_major_m, semi_minor_m, angle_deg])
         ports_df = pd.read_csv(excel_path)
         ports_df["radius_m"] = pd.to_numeric(ports_df.get("radius_m", 500.0), errors="coerce").fillna(500.0)
+        ports_df["semi_major_m"] = pd.to_numeric(ports_df.get("semi_major_m", ports_df["radius_m"]), errors="coerce").fillna(ports_df["radius_m"])
+        ports_df["semi_minor_m"] = pd.to_numeric(ports_df.get("semi_minor_m", ports_df["radius_m"]), errors="coerce").fillna(ports_df["radius_m"])
+        ports_df["angle_deg"] = pd.to_numeric(ports_df.get("angle_deg", 0.0), errors="coerce").fillna(0.0)
         ports_df["port_id"] = np.arange(len(ports_df), dtype=np.int32)
         p_x, p_y = project_to_marmara_xy(ports_df["lon"].to_numpy(), ports_df["lat"].to_numpy())
         ports_df["x_m"] = p_x
@@ -73,39 +79,58 @@ def load_marmara_ports(excel_path="Marmara_Final_Liman_Listesi.xlsx"):
     return ports_df
 
 
-def find_nearest_ports_2d_chunked(ship_x_arr, ship_y_arr, port_x_arr, port_y_arr, chunk_size=500_000, port_radius_arr=None):
+def find_nearest_ports_2d_chunked(
+    ship_x_arr, ship_y_arr, port_x_arr, port_y_arr, chunk_size=500_000,
+    port_radius_arr=None, semi_major_arr=None, semi_minor_arr=None, angle_deg_arr=None,
+):
     """
-    10+ milyon AIS noktası için 41 limana olan 2D Kartezyen Öklid mesafesini:
-    hypot(gemi_x - liman_x, gemi_y - liman_y) [metre]
-    RAM'i koruyarak parça parça (chunked) ve vektörize hesaplar.
-    port_radius_arr verilirse liman seçimi mesafe/yarıçap oranına göre yapılır
-    (iç içe geçen farklı yarıçaplı dairelerde büyük limanın küçüğü yutmaması için).
+    10+ milyon AIS noktası için limanlara olan 2D Kartezyen Öklid mesafesini ve
+    elips/daire normalize mesafesini (<= 1.0 ise liman içi) parça parça hesaplar.
     """
     n = len(ship_x_arr)
     nearest_port_idx = np.empty(n, dtype=np.int16)
     nearest_port_dist_m = np.empty(n, dtype=np.float32)
+    nearest_norm_dist = np.empty(n, dtype=np.float32)
 
     p_x = port_x_arr[None, :]  # (1, P)
     p_y = port_y_arr[None, :]  # (1, P)
-    p_r = None if port_radius_arr is None else np.asarray(port_radius_arr, dtype=np.float64)[None, :]
+    if semi_major_arr is not None and semi_minor_arr is not None:
+        a_arr = np.asarray(semi_major_arr, dtype=np.float64)[None, :]
+        b_arr = np.asarray(semi_minor_arr, dtype=np.float64)[None, :]
+        rad = np.deg2rad(np.asarray(angle_deg_arr if angle_deg_arr is not None else np.zeros_like(port_x_arr), dtype=np.float64))[None, :]
+        cos_t = np.cos(rad)
+        sin_t = np.sin(rad)
+        use_ellipse = True
+    else:
+        p_r = None if port_radius_arr is None else np.asarray(port_radius_arr, dtype=np.float64)[None, :]
+        use_ellipse = False
 
     for start in range(0, n, chunk_size):
         end = min(start + chunk_size, n)
         s_x = ship_x_arr[start:end, None]  # (C, 1)
         s_y = ship_y_arr[start:end, None]  # (C, 1)
 
-        # 2D Öklid Mesafesi: hypot(dx, dy)
         dx = s_x - p_x
         dy = s_y - p_y
         dists = np.hypot(dx, dy)
 
-        min_idx = np.argmin(dists if p_r is None else dists / p_r, axis=1)
-        min_val = dists[np.arange(end - start), min_idx]
+        if use_ellipse:
+            u = dx * cos_t + dy * sin_t
+            v = -dx * sin_t + dy * cos_t
+            norm = np.hypot(u / a_arr, v / b_arr)
+            min_idx = np.argmin(norm, axis=1)
+            row_idx = np.arange(end - start)
+            nearest_norm_dist[start:end] = norm[row_idx, min_idx].astype(np.float32)
+        else:
+            norm = dists if p_r is None else dists / p_r
+            min_idx = np.argmin(norm, axis=1)
+            row_idx = np.arange(end - start)
+            nearest_norm_dist[start:end] = norm[row_idx, min_idx].astype(np.float32)
 
         nearest_port_idx[start:end] = min_idx.astype(np.int16)
-        nearest_port_dist_m[start:end] = min_val.astype(np.float32)
+        nearest_port_dist_m[start:end] = dists[row_idx, min_idx].astype(np.float32)
 
-    return nearest_port_idx, nearest_port_dist_m
+    return nearest_port_idx, nearest_port_dist_m, nearest_norm_dist
 
 
 def find_virtual_gate_crossings(ship_x, ship_y, ts_sec, is_time_gap):
@@ -171,7 +196,7 @@ def find_virtual_gate_crossings(ship_x, ship_y, ts_sec, is_time_gap):
 
     return (
         pd.DataFrame(events, columns=["idx", "ts", "code", "name", "is_arrival"])
-        .drop_duplicates(subset="idx", keep=False)
+        .drop_duplicates(subset="idx", keep="first")
         .sort_values("idx")
     )
 
@@ -309,7 +334,8 @@ def segment_trajectories(
     stop_speed_knots=0.5,         # Durma / demirleme hız eşiği: 0.5 knot
     min_route_voyages=5,         # Aynı yöndeki rotada süre eşiği için asgari sefer sayısı
     # --- Gap bridging (sinyal kopukluğu köprüleme) eşikleri ---
-    max_bridge_gap_min=60.0,      # Köprülenebilecek en uzun kopukluk: 1 saat
+    max_bridge_gap_min=60.0,      # Seyirde köprülenebilecek en uzun kopukluk: 1 saat
+    max_anchor_bridge_gap_min=360.0,  # Demirde/duruşta yerinde kalış köprüleme üst sınırı: 6 saat
     max_bridge_speed_kn=30.0,     # Kopukluk boyunca ima edilen hız üst sınırı (fiziksel)
     bridge_speed_tol_kn=3.0,      # İma edilen hız ile SOG ortalaması arasındaki mutlak tolerans
     bridge_speed_tol_ratio=0.5,   # ... veya göreli tolerans (%50)
@@ -363,11 +389,18 @@ def segment_trajectories(
     port_y = ports_df["y_m"].to_numpy(dtype=np.float64)
 
     port_radius_arr = ports_df["radius_m"].to_numpy(dtype=np.float64)
+    semi_major_arr = ports_df["semi_major_m"].to_numpy(dtype=np.float64)
+    semi_minor_arr = ports_df["semi_minor_m"].to_numpy(dtype=np.float64)
+    angle_deg_arr = ports_df["angle_deg"].to_numpy(dtype=np.float64)
 
-    nearest_port_idx, nearest_port_dist_m = find_nearest_ports_2d_chunked(
-        ship_x, ship_y, port_x, port_y, port_radius_arr=port_radius_arr
+    nearest_port_idx, nearest_port_dist_m, nearest_norm_dist = find_nearest_ports_2d_chunked(
+        ship_x, ship_y, port_x, port_y,
+        port_radius_arr=port_radius_arr,
+        semi_major_arr=semi_major_arr,
+        semi_minor_arr=semi_minor_arr,
+        angle_deg_arr=angle_deg_arr,
     )
-    in_port_circle = nearest_port_dist_m <= port_radius_arr[nearest_port_idx]
+    in_port_circle = nearest_norm_dist <= 1.0
     port_radius_m = port_radius_arr  # limana özel yarıçaplar (sefer süre kontrolünde de kullanılır)
     print(f"   Liman Dairesi (limana özel yarıçap) İçindeki Nokta Sayısı: {int(in_port_circle.sum()):,}")
 
@@ -399,9 +432,23 @@ def segment_trajectories(
     gap_dist_m = np.hypot(ship_x[gi] - ship_x[gi - 1], ship_y[gi] - ship_y[gi - 1])
     v_implied_kn = gap_dist_m / dt_sec[gi] * 1.943844
     sog_mean = 0.5 * (speed_arr[gi] + speed_arr[gi - 1])
-    moving_ok = np.abs(v_implied_kn - sog_mean) <= np.maximum(bridge_speed_tol_kn, bridge_speed_tol_ratio * sog_mean)
-    still_ok = (speed_arr[gi] <= stop_speed_knots) & (speed_arr[gi - 1] <= stop_speed_knots) & (gap_dist_m <= bridge_stationary_m)
-    bridge_ok = (dt_sec[gi] <= max_bridge_gap_min * 60.0) & (v_implied_kn <= max_bridge_speed_kn) & (moving_ok | still_ok)
+    moving_ok = (dt_sec[gi] <= max_bridge_gap_min * 60.0) & (
+        np.abs(v_implied_kn - sog_mean) <= np.maximum(bridge_speed_tol_kn, bridge_speed_tol_ratio * sog_mean)
+    )
+    # Ana trafik hattı (açık denizde >= 5 kn sabit seyir) için 180 dk'ya kadar akıllı köprüleme
+    corridor_ok = (
+        (dt_sec[gi] <= 180.0 * 60.0)
+        & (~in_port_circle[gi]) & (~in_port_circle[gi - 1])
+        & (sog_mean >= 5.0)
+        & (np.abs(v_implied_kn - sog_mean) <= np.maximum(2.5, 0.35 * sog_mean))
+    )
+    # Demirde/duruşta yerinde kalış için süre sınırı YOK: gemi <= 500 m içinde duruyorsa segment kesilmez
+    still_ok = (
+        (speed_arr[gi] <= max(stop_speed_knots, 1.5))
+        & (speed_arr[gi - 1] <= max(stop_speed_knots, 1.5))
+        & (gap_dist_m <= bridge_stationary_m)
+    )
+    bridge_ok = (v_implied_kn <= max_bridge_speed_kn) & (moving_ok | corridor_ok | still_ok)
     is_time_gap[gi[bridge_ok]] = False
     print(f"   Sinyal kopukluğu (> {max_time_gap_min:.0f} dk): {len(gi):,} | köprülenen: {int(bridge_ok.sum()):,} "
           f"(seyir: {int((bridge_ok & moving_ok).sum()):,}, duruş: {int((bridge_ok & still_ok & ~moving_ok).sum()):,})")
@@ -467,7 +514,9 @@ def segment_trajectories(
         slow_stats["is_slow"] & (~slow_stats["any_in_port"]) & (slow_dur >= min_anchor_stop_sec)
     ]
 
-    is_port_stop = is_port_dwell | np.isin(slow_run_id, port_stop_runs)
+    # Liman dairesinde yalnızca gerçek duruş (düşük hız) noktaları PORT_STOP sayılır;
+    # böylece kalkışta gemi hızlanmaya başladığı ilk noktadan segment başlar.
+    is_port_stop = (is_port_dwell & (speed_arr <= max(stop_speed_knots, 1.0))) | np.isin(slow_run_id, port_stop_runs)
     is_anchor_stop = (~is_port_stop) & np.isin(slow_run_id, anchor_stop_runs)
 
     # Ek Demirleme Kuralı (Literatür: Swinging / Drifting at Anchor):
@@ -487,6 +536,18 @@ def segment_trajectories(
         max_swing = cand_pts.groupby("run_id", sort=False)["swing_m"].max()
         valid_drift_runs = max_swing.index[max_swing <= 500.0]
         is_anchor_stop = is_anchor_stop | ((~is_port_stop) & np.isin(drift_run_id, valid_drift_runs))
+
+    # Marjinal iskele / liman dışı ara duruş (marginal_visit):
+    # Liman dairesi dışında SOG <= 1.0 kn ve >= 5 dk süren bloklar (eğitim verisinden ayıklamak için)
+    is_marg_slow = (~in_port_circle) & (~is_port_stop) & (speed_arr <= 1.0)
+    marg_break = is_time_gap | gate_boundary | (is_marg_slow != np.roll(is_marg_slow, 1))
+    marg_break[0] = True
+    marg_run_id = np.cumsum(marg_break)
+    marg_df = pd.DataFrame({"run_id": marg_run_id, "ts": ts_sec, "ok": is_marg_slow})
+    marg_ok = marg_df[marg_df["ok"]].groupby("run_id", sort=False)["ts"]
+    marg_dur = marg_ok.max() - marg_ok.min()
+    valid_marg_runs = marg_dur.index[marg_dur >= min_port_stop_sec]
+    is_marginal_visit = is_marg_slow & np.isin(marg_run_id, valid_marg_runs)
 
     is_underway = (~is_port_stop) & (~is_anchor_stop)
 
@@ -515,14 +576,38 @@ def segment_trajectories(
     df["nearest_port_name"] = ports_df["port_name"].to_numpy()[nearest_port_idx]
     df["nearest_port_dist_m"] = np.round(nearest_port_dist_m, 1)
 
-    anchor_dt_sec = np.where(is_anchor_stop & (~is_time_gap), dt_sec, 0.0)
+    same_raw = np.zeros(n, dtype=bool)
+    same_raw[1:] = raw_seg_id[1:] == raw_seg_id[:-1]
+    prev_is_anchor = np.zeros(n, dtype=bool)
+    prev_is_anchor[1:] = is_anchor_stop[:-1]
+    # Yalnızca aynı segment içinde ardışık iki ANCHOR_STOP noktası arasındaki dt toplanır
+    anchor_dt_sec = np.where(is_anchor_stop & prev_is_anchor & same_raw & (~is_time_gap), dt_sec, 0.0)
     anchor_lat = np.where(is_anchor_stop, df["latitude"].to_numpy(dtype=np.float64), np.nan)
     anchor_lon = np.where(is_anchor_stop, df["longitude"].to_numpy(dtype=np.float64), np.nan)
 
-    same_raw = np.zeros(n, dtype=bool)
-    same_raw[1:] = raw_seg_id[1:] == raw_seg_id[:-1]
+    # Boğaz kapılarının dış tarafında (2 km tampon ötesi: İstanbul kuzeyi >2km, Çanakkale batısı >2km) kalan noktalar
+    lon_arr = df["longitude"].to_numpy(dtype=np.float64)
+    outside_strait = np.zeros(n, dtype=bool)
+    gate_outer_buffer_m = 2000.0
+    for code, _, end_a, end_b, gate_side, _ in VIRTUAL_GATES:
+        if code not in ("GATE-ISTANBUL", "GATE-CANAKKALE"):
+            continue
+        gx, gy = project_to_marmara_xy([end_a[0], end_b[0]], [end_a[1], end_b[1]])
+        gdx, gdy = gx[1] - gx[0], gy[1] - gy[0]
+        glen = np.hypot(gdx, gdy)
+        side = gate_side * (gdx * (ship_y - gy[0]) - gdy * (ship_x - gx[0])) / glen
+        if code == "GATE-ISTANBUL":
+            outside_strait |= (side > gate_outer_buffer_m) & (lon_arr >= 28.75)
+        else:
+            outside_strait |= (side > gate_outer_buffer_m) & (lon_arr <= 27.30)
+
     step_dist_m = np.zeros(n, dtype=np.float64)
     step_dist_m[1:] = np.where(same_raw[1:], np.hypot(ship_x[1:] - ship_x[:-1], ship_y[1:] - ship_y[:-1]), 0.0)
+
+    prev_is_marg = np.zeros(n, dtype=bool)
+    prev_is_marg[1:] = is_marginal_visit[:-1]
+    marg_dt_sec = np.where(is_marginal_visit & prev_is_marg & same_raw & (~is_time_gap), dt_sec, 0.0)
+    marg_start_flag = is_marginal_visit & (~prev_is_marg | ~same_raw)
 
     uw_df = pd.DataFrame({
         "idx": uw_indices,
@@ -534,9 +619,13 @@ def segment_trajectories(
         "speed": speed_arr[uw_indices],
         "in_port": in_port_circle[uw_indices],
         "port_idx": nearest_port_idx[uw_indices],
+        "is_anchor": is_anchor_stop[uw_indices],
         "anchor_dt_sec": anchor_dt_sec[uw_indices],
         "anchor_lat": anchor_lat[uw_indices],
         "anchor_lon": anchor_lon[uw_indices],
+        "marg_dt_sec": marg_dt_sec[uw_indices],
+        "marg_start": marg_start_flag[uw_indices],
+        "outside_strait": outside_strait[uw_indices],
         "step_dist_m": step_dist_m[uw_indices],
     })
 
@@ -558,10 +647,16 @@ def segment_trajectories(
         last_in_port=("in_port", "last"),
         first_port_idx=("port_idx", "first"),
         last_port_idx=("port_idx", "last"),
+        starts_at_anchorage=("is_anchor", "first"),
+        ends_at_anchorage=("is_anchor", "last"),
         anchorage_wait_sec=("anchor_dt_sec", "sum"),
         anchorage_lat=("anchor_lat", "mean"),
         anchorage_lon=("anchor_lon", "mean"),
+        marginal_visit_count=("marg_start", "sum"),
+        marginal_visit_sec=("marg_dt_sec", "sum"),
+        outside_strait_frac=("outside_strait", "mean"),
     ).reset_index()
+    seg_agg["marginal_visit_min"] = np.round(seg_agg["marginal_visit_sec"] / 60.0, 2)
 
     arrival_idx = seg_agg["end_idx"] + 1
     start_gate_ts = seg_agg["start_idx"].map(gate_departures["ts"])
@@ -569,8 +664,10 @@ def segment_trajectories(
     seg_agg["start_ts"] = start_gate_ts.fillna(seg_agg["start_ts"])
     seg_agg["end_ts"] = end_gate_ts.fillna(seg_agg["end_ts"])
     seg_agg["duration_sec"] = seg_agg["end_ts"] - seg_agg["start_ts"]
+    seg_agg["anchorage_wait_sec"] = np.minimum(seg_agg["anchorage_wait_sec"], np.maximum(seg_agg["duration_sec"], 0.0))
     seg_agg["duration_min"] = seg_agg["duration_sec"] / 60.0
     seg_agg["anchorage_wait_min"] = np.round(seg_agg["anchorage_wait_sec"] / 60.0, 2)
+    seg_agg["pure_sailing_min"] = np.round((seg_agg["duration_sec"] - seg_agg["anchorage_wait_sec"]) / 60.0, 2)
     seg_agg["anchorage_lat"] = seg_agg["anchorage_lat"].round(5)
     seg_agg["anchorage_lon"] = seg_agg["anchorage_lon"].round(5)
     seg_agg["straight_dist_m"] = np.hypot(seg_agg["x1"] - seg_agg["x0"], seg_agg["y1"] - seg_agg["y0"])
@@ -578,9 +675,14 @@ def segment_trajectories(
     seg_agg["effective_speed_kn"] = np.where(seg_agg["duration_sec"] > 0, (seg_agg["actual_dist_m"] / seg_agg["duration_sec"]) * 1.943844, 0.0)
     seg_agg["speed_diff_kn"] = (seg_agg["mean_speed_kn"] - seg_agg["effective_speed_kn"]).abs()
 
+    outside_strait_mask = seg_agg["outside_strait_frac"] > 0.15
+    n_outside_strait = int(outside_strait_mask.sum())
     valid_segs = seg_agg[
-        (seg_agg["duration_sec"] >= min_voyage_sec) & (seg_agg["point_count"] >= 3)
+        (seg_agg["duration_sec"] >= min_voyage_sec)
+        & (seg_agg["point_count"] >= 3)
+        & (~outside_strait_mask)
     ].copy().reset_index(drop=True)
+    print(f"   Boğaz kapıları dışında kalan elenen segment sayısı: {n_outside_strait:,}")
 
     start_indices = valid_segs["start_idx"].to_numpy()
     end_indices = valid_segs["end_idx"].to_numpy()
@@ -588,8 +690,9 @@ def segment_trajectories(
     prev_idx = np.maximum(start_indices - 1, 0)
     next_idx = np.minimum(end_indices + 1, n - 1)
 
-    has_prev_same_ship = (start_indices > 0) & (mmsi_arr[prev_idx] == mmsi_arr[start_indices]) & ((ts_sec[start_indices] - ts_sec[prev_idx]) <= max_gap_sec)
-    has_next_same_ship = (end_indices < n - 1) & (mmsi_arr[next_idx] == mmsi_arr[end_indices]) & ((ts_sec[next_idx] - ts_sec[end_indices]) <= max_gap_sec)
+    # Gap bridging ile tutarlı: is_time_gap False ise (köprülenmiş dahil) önceki/sonraki nokta bağlıdır
+    has_prev_same_ship = (start_indices > 0) & (~is_time_gap[start_indices])
+    has_next_same_ship = (end_indices < n - 1) & (~is_time_gap[next_idx])
 
     prev_state = np.where(has_prev_same_ship, point_state[prev_idx], -1)
     next_state = np.where(has_next_same_ship, point_state[next_idx], -1)
@@ -625,6 +728,48 @@ def segment_trajectories(
     valid_segs.loc[dest_is_gate, "dest_port_code"] = dest_gate_code[dest_is_gate]
     valid_segs.loc[dest_is_gate, "dest_port_name"] = (valid_segs.loc[dest_is_gate, "end_idx"] + 1).map(gate_arrivals["name"])
 
+    # Gate Proximity Snap + Çanakkale deterministik yönelim tamamlaması
+    snapped_orig = 0
+    snapped_dest = 0
+    for code, name, end_a, end_b, _, _ in VIRTUAL_GATES:
+        gate_snap_m = 2000.0 if code == "GATE-IZMIT" else 4000.0
+        gx, gy = project_to_marmara_xy([end_a[0], end_b[0]], [end_a[1], end_b[1]])
+        gdx, gdy = gx[1] - gx[0], gy[1] - gy[0]
+        glen2 = gdx * gdx + gdy * gdy
+        for is_orig_side, x_col, y_col, type_col, code_col, name_col, gap_val in [
+            (True, "x0", "y0", "origin_type", "origin_port_code", "origin_port_name", "GAP_OR_ENTRY"),
+            (False, "x1", "y1", "dest_type", "dest_port_code", "dest_port_name", "GAP_OR_EXIT"),
+        ]:
+            open_mask = valid_segs[type_col] == gap_val
+            if not open_mask.any():
+                continue
+            px = valid_segs.loc[open_mask, x_col].to_numpy()
+            py = valid_segs.loc[open_mask, y_col].to_numpy()
+            t = np.clip(((px - gx[0]) * gdx + (py - gy[0]) * gdy) / glen2, 0.0, 1.0)
+            dist_to_gate = np.hypot(px - (gx[0] + t * gdx), py - (gy[0] + t * gdy))
+            matched = dist_to_gate <= gate_snap_m
+
+            # Çanakkale Boğazı'na deterministik yaklaşan/ayrılan (<= 15 km, >= 5 kn, doğru yönde)
+            if code == "GATE-CANAKKALE":
+                x_other = valid_segs.loc[open_mask, "x1" if is_orig_side else "x0"].to_numpy()
+                y_other = valid_segs.loc[open_mask, "y1" if is_orig_side else "y0"].to_numpy()
+                t_o = np.clip(((x_other - gx[0]) * gdx + (y_other - gy[0]) * gdy) / glen2, 0.0, 1.0)
+                dist_other = np.hypot(x_other - (gx[0] + t_o * gdx), y_other - (gy[0] + t_o * gdy))
+                spd_ok = valid_segs.loc[open_mask, "mean_speed_kn"].to_numpy() >= 5.0
+                # Çıkışta son nokta kapıya daha yakın; girişte ilk nokta kapıya daha yakın
+                matched |= (dist_to_gate <= 15000.0) & (dist_to_gate < dist_other) & spd_ok
+
+            hit_idx = valid_segs.index[open_mask][matched]
+            if len(hit_idx) > 0:
+                valid_segs.loc[hit_idx, type_col] = "VIRTUAL_GATE"
+                valid_segs.loc[hit_idx, code_col] = code
+                valid_segs.loc[hit_idx, name_col] = name
+                if is_orig_side:
+                    snapped_orig += len(hit_idx)
+                else:
+                    snapped_dest += len(hit_idx)
+    print(f"   Kapı tamamlaması (Boğaz<=4km, Çanakkale yönelim<=15km, İzmit<=2km): {snapped_orig:,} giriş + {snapped_dest:,} çıkış bağlandı.")
+
     ot = valid_segs["origin_type"].to_numpy()
     dt = valid_segs["dest_type"].to_numpy()
     o_port = ot == "PORT"
@@ -646,13 +791,27 @@ def segment_trajectories(
     seg_category[o_gate & d_port] = "GATE_TO_PORT"
     valid_segs["segment_category"] = seg_category
 
+    # Aynı gate'den çıkıp aynı gate'de bitenler + İstanbul Boğazı'na çok yakın (<5 km) port geçişleri elenir
+    same_gate_bad = (
+        (valid_segs["origin_type"] == "VIRTUAL_GATE")
+        & (valid_segs["dest_type"] == "VIRTUAL_GATE")
+        & (valid_segs["origin_port_code"] == valid_segs["dest_port_code"])
+    )
+    ist_near_port_bad = (
+        (
+            ((valid_segs["origin_port_code"] == "GATE-ISTANBUL") & (valid_segs["dest_type"] == "PORT"))
+            | ((valid_segs["dest_port_code"] == "GATE-ISTANBUL") & (valid_segs["origin_type"] == "PORT"))
+        )
+        & (valid_segs["straight_dist_m"] < 5000.0)
+    )
     # Kinematik tutarlılık filtresi: yüksek detour (>2.5, roundtrip hariç) ve hız uyumsuzluğu (>5 kn) elenir
     detour_bad = valid_segs["detour_ratio"].notna() & (valid_segs["detour_ratio"] > 2.5) & (valid_segs["segment_category"] != "PORT_ROUNDTRIP")
     speed_bad = valid_segs["speed_diff_kn"] > 5.0
     n_before_kin = len(valid_segs)
-    valid_segs = valid_segs[~(detour_bad | speed_bad)].copy().reset_index(drop=True)
-    print(f"   Kinematik tutarlılık filtresi: {n_before_kin:,} -> {len(valid_segs):,} "
-          f"(detour>2.5: {int(detour_bad.sum()):,}, speed_diff>5kn: {int(speed_bad.sum()):,} elendi)")
+    valid_segs = valid_segs[~(same_gate_bad | ist_near_port_bad | detour_bad | speed_bad)].copy().reset_index(drop=True)
+    print(f"   Segment filtresi: {n_before_kin:,} -> {len(valid_segs):,} "
+          f"(same_gate: {int(same_gate_bad.sum()):,}, ist_near_port<5km: {int(ist_near_port_bad.sum()):,}, "
+          f"detour>2.5: {int(detour_bad.sum()):,}, speed_diff>5kn: {int(speed_bad.sum()):,} elendi)")
 
     duration_cols, duration_counts = flag_long_port_voyages(
         valid_segs, ports_df, ts_sec, ship_x, ship_y, nearest_port_idx,
@@ -714,8 +873,10 @@ def segment_trajectories(
         "global_segment_id", "segment_label", "mmsi", "mmsi_seg_no", "segment_category",
         "origin_type", "origin_port_code", "origin_port_name",
         "dest_type", "dest_port_code", "dest_port_name",
-        "start_time_utc", "end_time_utc", "duration_min", "point_count",
+        "start_time_utc", "end_time_utc", "duration_min", "pure_sailing_min", "point_count",
         "mean_speed_kn", "max_speed_kn", "anchorage_wait_min", "anchorage_lat", "anchorage_lon",
+        "starts_at_anchorage", "ends_at_anchorage",
+        "marginal_visit_count", "marginal_visit_min",
         *duration_cols,
     ]
     valid_segs[summary_cols].to_csv(output_summary_csv, index=False, encoding="utf-8-sig")

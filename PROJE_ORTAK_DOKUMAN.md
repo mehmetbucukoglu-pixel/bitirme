@@ -256,3 +256,21 @@ Kapı geçişleri duruş gerektirmez; gemi çizgiyi kestiği an tam zaman damgas
 - **Min 10 Dakika Kuralı (Kapılar Dahil):** Sanal kapı (`VIRTUAL_GATE`) segmentlerindeki `< 10 dk` baypası kaldırılmış, tüm segmentler için `duration_min >= 10.0` zorunlu hale getirilmiştir. İstanbul Boğazı kapısının bitişiğinde kaldığı için yapay `< 10 dk` geçiş üreten `MRM-F055` (#75) çıkarılarak liman sayısı **42** olarak sabitlenmiştir.
 - **Kinematik Tutarlılık Filtresi:** `detour_ratio > 2.5` (`PORT_ROUNDTRIP` hariç) ve `|mean_speed_kn - effective_speed_kn| > 5.0 kn` olan tutarsız segmentler `03_trajectory_segmentation.py` içinde doğrudan elenmektedir.
 - **Regresyon Stratejisi:** Demirli (`anchorage_wait_min > 0`) ve direkt (`anchorage_wait_min == 0`) segmentler ayrı regresyon modellerinde eğitilecektir.
+
+### 9.8. Segmentasyon v1 Freeze (28 Kasım 2026 — Modelleme & İnterpolasyon İçin Sabitlenen Sürüm)
+> **Kesin CSV Şeması, 4 Kategori Eğitim Filtresi ve 3 Kişilik Ekip Dosya Sahipliği için:** [`DATA_CONTRACT.md`](DATA_CONTRACT.md)
+
+- **Alpha-Method Flag'leme (`02_physical_and_alpha_cleaning.py`):** `is_alpha_outlier` satırları artık silinmiyor; `alpha_outlier_flag` ve `delta_v_signed` kolonları olarak `marmara_curated_alpha.csv` içine yazılıyor (`11,177,332` temiz nokta).
+- **Liman Listesi (`43` Liman — Daire + Döndürülmüş Elips Desteği):**
+  - Elips limanlar: `MRM-F043` Altınova–Taşköprü (`5400m × 2200m, 33.1°`), `MRM-F045` Büyükada (`2500m × 1350m, 85°`).
+  - Adalar & Yeni Limanlar: Heybeliada (`1150m`), Burgazada (`900m`), Kınalıada (`1200m`), Kartal İskelesi (`700m`), Kadıköy/Moda (`650m`), Gemlik (`3800m`), `F053` (`1800m`); `F023` kaldırıldı.
+- **Sanal Kapılar, Tampon & Yakınlık Tamamlaması (`03_trajectory_segmentation.py`):**
+  - Çanakkale kapısı `+4 km` doğuya kaydırılıp karadan karaya uzatıldı + `2 km` batı tamponu + `<= 15 km` deterministik yönelim tamamlaması.
+  - İstanbul kapısına `2 km` kuzey tamponu (`< 5 km` çok yakın boğaz-liman geçişleri elendi).
+  - İzmit kapısı **Osmangazi Köprüsü** hattına taşındı (`starts_on_entry=False`, bitişte normal çalışır).
+  - Aynı kapıdan gir-çık (`same_gate`: `2,020`) ve kapı dışı (`12,679`) segmentler elendi.
+- **Hız Başlangıcı & Köprüleme:** Liman dairesi içinde yalnızca düşük hızlı duruş noktaları `PORT_STOP` sayılıyor; segment hızın başladığı ilk noktadan başlıyor. Açık deniz ana trafik koridoru `180 dk`'ya kadar, demirde/duruşta yerinde kalış (`<= 500 m`) ise **süre sınırı olmadan** köprüleniyor (`96,398 / 109,566` = %88.0).
+- **Süreler & Görselleştirme:** `pure_sailing_min`, `starts_at_anchorage`, `ends_at_anchorage`, `marginal_visit_count`, `marginal_visit_min` eklendi; [marmara_segment_galerisi.html](file:///c:/Users/Lenovo/Desktop/BITIRME%20SON/marmara_segment_galerisi.html) (rastgele 100 örnek) ve [partial_segmentler_isi_haritasi.html](file:///c:/Users/Lenovo/Desktop/BITIRME%20SON/partial_segmentler_isi_haritasi.html) (uydu üzerinde Giriş/Çıkış Gap + opsiyonel `PORT_ROUNDTRIP`) üretildi.
+- **Segmentasyon v1 Freeze Bilançosu (`12,747` segment, `1,825` MMSI):**
+  - **Eğitim Seti (4 Tam Uçtan Uca Kategori — `7,116` segment, %55.8):** `PORT_TO_PORT`: **5,178 (%40.6)**, `PORT_TO_GATE`: **769 (%6.0)**, `GATE_TO_PORT`: **684 (%5.4)**, `GATE_TO_GATE`: **485 (%3.8)**.
+  - **Eğitim Dışı Bırakılanlar (`5,631` segment, %44.2):** `PORT_ROUNDTRIP`: **2,814 (%22.1)**, `PORT_DEPARTURE`: **882 (%6.9)**, `PORT_ARRIVAL`: **865 (%6.8)**, `PARTIAL`: **481 (%3.8)**, `GATE_DEPARTURE`: **301 (%2.4)**, `GATE_ARRIVAL`: **288 (%2.3)**.
