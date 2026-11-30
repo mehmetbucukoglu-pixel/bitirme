@@ -1,0 +1,38 @@
+{
+  "checked_at_utc": "2026-11-30T10:06:25.160854+00:00",
+  "repository_commit": "a7128c065a0aea31fc5d4763aa7486252b3ddfba",
+  "delivery_directory": "C:\\Users\\alpha\\Documents\\GitHub\\bitirme",
+  "status": "AWAITING_TEAM_DATA",
+  "files": {
+    "segment_summary": {
+      "path": "C:\\Users\\alpha\\Documents\\GitHub\\bitirme\\marmara_segment_summary.csv",
+      "exists": false
+    },
+    "point_observations": {
+      "path": "C:\\Users\\alpha\\Documents\\GitHub\\bitirme\\interpolation_comparison\\marmara_interpolated_3min.csv",
+      "exists": false
+    },
+    "current_port_registry": {
+      "path": "C:\\Users\\alpha\\Documents\\GitHub\\bitirme\\Marmara_Liman_Listesi_v2.csv",
+      "exists": false
+    }
+  },
+  "missing_files": [
+    "C:\\Users\\alpha\\Documents\\GitHub\\bitirme\\marmara_segment_summary.csv",
+    "C:\\Users\\alpha\\Documents\\GitHub\\bitirme\\interpolation_comparison\\marmara_interpolated_3min.csv",
+    "C:\\Users\\alpha\\Documents\\GitHub\\bitirme\\Marmara_Liman_Listesi_v2.csv"
+  ],
+  "missing_documented_scripts": [],
+  "upstream_reported_counts": {
+    "total_segments": 12642,
+    "mmsi": 1823,
+    "port_to_port_segments": 5178,
+    "eta_four_category_segments": 7007
+  },
+  "counts_evidence": "Tracked segmentation summary only; not verified against delivered CSV rows.",
+  "task": "First-30-minute destination-port classification on team PORT_TO_PORT segments.",
+  "causality": "Retrospective preview only. Upstream cleaning, departure confirmation and label evidence not certified.",
+  "eta_note": "Four-category ETA pool is separate. Full-route anchorage is audit/stratum metadata, never an input or online router.",
+  "interpolation_comparison": "Run this adapter separately for 3min and 12min files. Enforce identical segment splits in training."
+}
+Exit code: 0

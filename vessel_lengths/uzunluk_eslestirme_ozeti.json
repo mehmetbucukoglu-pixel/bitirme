@@ -1,0 +1,35 @@
+{
+  "input_file": "C:\\Users\\alpha\\Downloads\\marmara_1week.csv",
+  "input_rows": 13968687,
+  "invalid_mmsi_rows": 0,
+  "columns_used": [
+    "mmsi",
+    "name",
+    "imo",
+    "length",
+    "to_bow",
+    "to_stern"
+  ],
+  "min_mode_share": 0.9,
+  "verified_web_checks": "C:\\Users\\alpha\\Documents\\GitHub\\bitirme\\vessel_lengths\\vesselfinder_web_kontrolleri.csv",
+  "unique_mmsi": 3373,
+  "matched_lengths": 7,
+  "missing_lengths": 3366,
+  "status_counts": {
+    "MISSING_LENGTH": 3366,
+    "FOUND_RAW": 4,
+    "FOUND_VESSELFINDER_MANUAL": 3
+  },
+  "vf_status_counts": {
+    "NOT_REQUESTED": 3370,
+    "FOUND_MANUAL": 3
+  },
+  "length_unit": "metre",
+  "created_at_utc": "2026-11-28T14:59:16.009517+00:00",
+  "coverage_percent": 0.2075,
+  "vf_api_requested": false,
+  "length_source_counts": {
+    "raw_length": 4,
+    "vesselfinder_manual_LOA": 3
+  }
+}

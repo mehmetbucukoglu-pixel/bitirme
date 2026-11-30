@@ -1,0 +1,8 @@
+Requirement already satisfied: numpy in c:\users\alpha\anaconda3\lib\site-packages (from -r requirements.txt (line 1)) (1.24.3)
+Requirement already satisfied: pandas in c:\users\alpha\anaconda3\lib\site-packages (from -r requirements.txt (line 2)) (2.0.3)
+Requirement already satisfied: pyarrow in c:\users\alpha\anaconda3\lib\site-packages (from -r requirements.txt (line 3)) (11.0.0)
+Requirement already satisfied: python-dateutil>=2.8.2 in c:\users\alpha\anaconda3\lib\site-packages (from pandas->-r requirements.txt (line 2)) (2.8.2)
+Requirement already satisfied: pytz>=2020.1 in c:\users\alpha\anaconda3\lib\site-packages (from pandas->-r requirements.txt (line 2)) (2023.3.post1)
+Requirement already satisfied: tzdata>=2022.1 in c:\users\alpha\anaconda3\lib\site-packages (from pandas->-r requirements.txt (line 2)) (2023.3)
+Requirement already satisfied: six>=1.5 in c:\users\alpha\anaconda3\lib\site-packages (from python-dateutil>=2.8.2->pandas->-r requirements.txt (line 2)) (1.16.0)
+Exit code: 0

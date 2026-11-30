@@ -1,0 +1,22 @@
+{
+  "total_mmsi": 3373,
+  "processed": 253,
+  "found": 154,
+  "pending": 3120,
+  "status_counts": {
+    "NOT_FOUND": 88,
+    "FOUND": 154,
+    "LENGTH_UNAVAILABLE": 5,
+    "LOOKUP_ERROR": 6,
+    "PENDING": 3120
+  },
+  "length_kind_counts": {
+    "LOA": 118,
+    "AIS_LENGTH_BEAM": 36
+  },
+  "http_requests_this_run": 1,
+  "stop_reason": "Ag/okuma hatasi olan sorgular tamamlanamadi; bu satirlar tekrar denenebilir.",
+  "updated_at_utc": "2026-11-28T15:59:19.787395+00:00",
+  "length_unit": "metre",
+  "identity_scope": "Current MMSI records; historical identity in the 2024 AIS data is not verified."
+}

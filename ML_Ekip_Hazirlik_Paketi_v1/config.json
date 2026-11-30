@@ -1,0 +1,17 @@
+{
+  "column_mappings": {
+    "trips": {},
+    "points": {},
+    "port_registry": {}
+  },
+  "allowed_geographic_evidence": [
+    "VERIFIED",
+    "CANDIDATE"
+  ],
+  "notes": [
+    "CANDIDATE kayıtlar kanıt etiketiyle ayrılır; hazırlanan satırların tamamı doğrulanmış eğitim örneği sayılmaz.",
+    "30 dakikada en az bir gerçek gözlem istenir. Asgari kapsama ve boşluk eşikleri ekipçe kesinleştirilecek.",
+    "Aynı limana dönüşler ilk limanlar arası deney dışında inceleme tablosunda kalır.",
+    "Sütun eşleştirmesi kaynak_ad: sözleşme_ad biçimindedir. Sefer-segment zinciri ayrıca doğrulanmalıdır."
+  ]
+}

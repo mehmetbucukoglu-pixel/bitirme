@@ -1,0 +1,98 @@
+{
+  "status": "AWAITING_FINAL_DATA",
+  "tabular": {
+    "models": [
+      "RandomForestClassifier",
+      "CatBoostClassifier"
+    ],
+    "row_identity": "trip_id; remove before fitting",
+    "numerical_features": [
+      "start_latitude",
+      "start_longitude",
+      "last_latitude",
+      "last_longitude",
+      "delta_latitude",
+      "delta_longitude",
+      "speed_median",
+      "speed_p90",
+      "speed_std",
+      "course_sin_mean",
+      "course_cos_mean",
+      "point_count",
+      "raw_point_count",
+      "interpolation_ratio",
+      "max_gap_seconds",
+      "first_offset_seconds",
+      "last_offset_seconds",
+      "occupied_minute_count"
+    ],
+    "categorical_features": [
+      "origin_port_id"
+    ],
+    "target": "destination_port_id",
+    "groups": "mmsi",
+    "metadata_file": "targets_and_groups.parquet",
+    "alignment": "All rows align by trip_id; do not shuffle X without y/groups."
+  },
+  "sequence": {
+    "models": [
+      "LSTM",
+      "GRU"
+    ],
+    "archive": "X_sequences.npz",
+    "shape": [
+      "number_of_prepared_trips",
+      30,
+      5
+    ],
+    "channels": [
+      "latitude",
+      "longitude",
+      "speed",
+      "course_sin",
+      "course_cos"
+    ],
+    "mask": "valid_mask, same shape as values; false means absent or invalid",
+    "step_end_seconds": [
+      60,
+      120,
+      180,
+      240,
+      300,
+      360,
+      420,
+      480,
+      540,
+      600,
+      660,
+      720,
+      780,
+      840,
+      900,
+      960,
+      1020,
+      1080,
+      1140,
+      1200,
+      1260,
+      1320,
+      1380,
+      1440,
+      1500,
+      1560,
+      1620,
+      1680,
+      1740,
+      1800
+    ],
+    "semantics": "Last accepted point in minute bin. Last bin includes exact 1800 seconds. No implicit interpolation or forward fill.",
+    "target_file": "targets_and_groups.parquet",
+    "preprocessing": "NaN values need train-fitted scaling and mask-aware replacement before a neural network."
+  },
+  "pending_before_training": [
+    "Minimum prefix coverage and maximum missing gaps",
+    "Class support per port",
+    "Final geographic evidence cohorts",
+    "Time-based and MMSI-held-out split definitions"
+  ]
+}

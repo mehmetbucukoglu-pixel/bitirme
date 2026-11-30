@@ -1,0 +1,7 @@
+﻿Arkadaşlar, ilk 30 dakikalık AIS verisinden varış limanı tahmini için hazırladığımız şema ve veri hazırlık paketini paylaşıyorum.
+
+ZIP'i açıp BASLA_BURADAN.txt içindeki kurulum ve komutları uygulayın. Ortak segmentasyon/interpolasyon dosyalarınızı yeniden adlandırmadan --delivery ve --points ile bağlayabilirsiniz. Önce 9 sentetik kontrolü, ardından kendi CSV'lerinizle import_team.py komutunu çalıştırın.
+
+3min ve 12min sürümlerini ayrı çıktı klasörlerinde deneyin. İnterpolasyonlu noktalarda is_interpolated ve source_end_time_utc alanlarını koruyun. Paket model eğitmeden özellik tablosu ve dizileri hazırlıyor.
+
+Deneme sonunda integration_report.json ve varsa segment_preparation_review.csv dosyasını, hata olursa terminal çıktısını bana iletin.

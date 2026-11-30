@@ -1,0 +1,20 @@
+{
+  "total_mmsi": 3373,
+  "found": 1249,
+  "direct_web_found": 154,
+  "index_found": 1095,
+  "index_checked": 3219,
+  "remaining_index_queries": 0,
+  "all_mmsi_queried": true,
+  "unresolved": 2124,
+  "length_kind_counts": {
+    "LOA": 927,
+    "AIS_LENGTH_BEAM": 322
+  },
+  "status_counts": {
+    "INDEX_NO_RECORD": 2124,
+    "FOUND": 1249
+  },
+  "updated_at_utc": "2026-11-28T15:58:10.353986+00:00",
+  "note": "Indeks kopyalari canli sorgu degildir; 2024 tarihsel gemi kimligi ayrica teyit edilmemistir."
+}

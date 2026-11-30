@@ -1,0 +1,66 @@
+{
+  "source_archive": "C:\\Users\\alpha\\Downloads\\ML_Ekip_Hazirlik_Paketi_v1.zip",
+  "source_archive_sha256": "834eaec8186da6e122c32ec58b55c801a521fdd937afcc1a26f6fd586dc51fe3",
+  "original_files": {
+    "BASLA_BURADAN.txt": {
+      "sha256": "de8301d4efb887800b0a4f481182d5b91a1cb575a36ac58b8a4164131137d547",
+      "unchanged": true
+    },
+    "config.json": {
+      "sha256": "4495edfdeb9577ee5306540ab70e7750800d8da89f0d707d7f5fa356b74f6883",
+      "unchanged": true
+    },
+    "DATA_CONTRACT.md": {
+      "sha256": "13502d5aa44260b4daf0a6ca628bb7bd7d8ce803cca77f161fe857edd2b8fa96",
+      "unchanged": true
+    },
+    "ILETILECEK_MESAJ.txt": {
+      "sha256": "990946ba3d0ae3ced999ba15ec7576562da11a455c15435165217988392dc6d5",
+      "unchanged": true
+    },
+    "import_team.py": {
+      "sha256": "0a714bac300a15075abc8c4fd6666d9e88b161741fd8518623e417226e7a78b5",
+      "unchanged": true
+    },
+    "input\\manifest.json": {
+      "sha256": "de471ee4ced33b0a9a13791be5ee07b5a16a7b0f2c9d392d14a4a568f0fe8e87",
+      "unchanged": true
+    },
+    "input\\points.csv": {
+      "sha256": "b7f4ea65711decf62ee1907822f668fbe71da0e91fa79865c5ecebc93add3a88",
+      "unchanged": true
+    },
+    "input\\port_registry.csv": {
+      "sha256": "68ad8187a23f7a5f549246e06c512ffa179abd680856d01e99e6c1661a435f11",
+      "unchanged": true
+    },
+    "input\\trips.csv": {
+      "sha256": "ed3967065b0a7f2ebf8a3ff85f17ad3aed5f2fecb68f769e59d2104d1f818a6f",
+      "unchanged": true
+    },
+    "model_input_schema.json": {
+      "sha256": "5bc583ab504e6d1bb5ab6cbf22695276a3759603d8943a3f4bdd00aee3e9a64a",
+      "unchanged": true
+    },
+    "prepare.py": {
+      "sha256": "ce3f397e2ed9f1a37e8f263e1520a3cc973e75e93e75b84f7ee76f86f4d2f4b8",
+      "unchanged": true
+    },
+    "requirements.txt": {
+      "sha256": "4277ba7ae98bc2ecee827bc38f789e812354b06d18a5375a4351bc68b962b4b7",
+      "unchanged": true
+    },
+    "schema.json": {
+      "sha256": "fc1540d2488e4f34c4b9ff0573c43cd14f75e491278651df1983890dcd2223ab",
+      "unchanged": true
+    },
+    "test_prepare.py": {
+      "sha256": "53bb8193bd70033379c26a3fd6ed0fd35fc8308f538761d9a4311d4242103e82",
+      "unchanged": true
+    },
+    "test_team_import.py": {
+      "sha256": "819c40fdebfcf122f2db061a62fea429b39f70408ac96e3905fc3bd5db3eb781",
+      "unchanged": true
+    }
+  }
+}

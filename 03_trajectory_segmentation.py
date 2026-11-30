@@ -899,6 +899,7 @@ def segment_trajectories(
     out_point_cols = [
         "mmsi", "timestamp", "latitude", "longitude", "x_m", "y_m",
         "speed", "course", "heading",
+        "point_state",
         "segment_id", "mmsi_seg_no", "segment_category", "origin_port", "dest_port",
         "nearest_port_code", "nearest_port_dist_m", *point_duration_cols,
     ]

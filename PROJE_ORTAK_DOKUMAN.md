@@ -257,6 +257,7 @@ Kapı geçişleri duruş gerektirmez; gemi çizgiyi kestiği an tam zaman damgas
 - **Kinematik Tutarlılık Filtresi:** `detour_ratio > 2.5` (`PORT_ROUNDTRIP` hariç) ve `|mean_speed_kn - effective_speed_kn| > 5.0 kn` olan tutarsız segmentler `03_trajectory_segmentation.py` içinde doğrudan elenmektedir.
 - **Regresyon Stratejisi:** Demirli (`anchorage_wait_min > 0`) ve direkt (`anchorage_wait_min == 0`) segmentler ayrı regresyon modellerinde eğitilecektir.
 
+<<<<<<< Updated upstream
 ### 9.8. Segmentasyon v1 Freeze (28 Kasım 2026 — Modelleme & İnterpolasyon İçin Sabitlenen Sürüm)
 > **Kesin CSV Şeması, 4 Kategori Eğitim Filtresi ve 3 Kişilik Ekip Dosya Sahipliği için:** [`DATA_CONTRACT.md`](DATA_CONTRACT.md)
 
@@ -274,3 +275,117 @@ Kapı geçişleri duruş gerektirmez; gemi çizgiyi kestiği an tam zaman damgas
 - **Segmentasyon v1 Freeze Bilançosu (`12,642` segment, `1,823` MMSI):**
   - **Eğitim Seti (4 Tam Uçtan Uca Kategori — `7,007` segment, %55.4):** `PORT_TO_PORT`: **5,178 (%41.0)**, `PORT_TO_GATE`: **769 (%6.1)**, `GATE_TO_PORT`: **576 (%4.6)**, `GATE_TO_GATE`: **484 (%3.8)**.
   - **Eğitim Dışı Bırakılanlar (`5,635` segment, %44.6):** `PORT_ROUNDTRIP`: **2,814 (%22.3)**, `PORT_DEPARTURE`: **882 (%7.0)**, `PORT_ARRIVAL`: **874 (%6.9)**, `PARTIAL`: **485 (%3.8)**, `GATE_ARRIVAL`: **296 (%2.3)**, `GATE_DEPARTURE`: **284 (%2.2)**.
+=======
+### 9.8. Segmentasyon Sonrası Lineer İnterpolasyon ve Nokta Kaynağı
+- **Betik:** `12_interpolate_segments.py`, `03` çıktısını okuyarak ayrı bir
+  `marmara_interpolated_trajectories.csv` dosyası ve `interpolasyon_ozeti.json` üretir.
+- Her `mmsi + segment_id` grubu ayrı işlenir. Gerçek ölçümlerin tamamı korunur;
+  segmentin ilk ölçümünden başlayan **60 saniyelik** ızgaranın eksik noktaları,
+  ardışık ölçümler arasındaki boşluk **en fazla 3 dakika** ise hesaplanır.
+  Üç dakika doğrulanmayı bekleyen, komuttan değiştirilebilir başlangıç ayarıdır;
+  segmentasyondaki 12 dakika ve köprülemedeki 60 dakika sınırlarından bağımsızdır.
+- Konum interpolasyonu Marmara AEQD `x_m/y_m` düzleminde yapılır. Her nokta
+  `point_source=GERÇEK / İNTERPOLASYON` ve `is_interpolated=0 / 1` ile etiketlenir.
+  `GERÇEK`, bu aşamaya gelen ölçüm kaydını belirtir; önceki temizlikte hız gibi
+  alanların tamamlanmış olabileceği gerçeğini değiştirmez.
+- Dosya, gerçek kayıtlar ile eklenen ızgara noktalarının birleşimidir.
+  Yalnızca düzenli örnekleri almak için `is_regular_sample == 1` seçilir.
+  Uzun boşluklar ve bilinen `point_state` değişimleri doldurulmaz;
+  `interpolation_block_id` ile bu sınırlar izlenir, orijinal segment kimliği korunur.
+- `03` betiği artık `point_state` alanını nokta çıktısına da yazar. Eski CSV'ler
+  bu alan olmadan işlenebilir, ancak durum geçişi kontrolü için yeni çıktı gerekir.
+  Demirleme noktaları, bekleme süreleri ve segment özetleri değiştirilmez.
+- Bu adım çevrimdışı veri hazırlığıdır. `source_start_time_utc`,
+  `source_end_time_utc`, `source_gap_sec` alanları ara noktanın kaynağını saklar.
+  Canlı ETA değerlendirmesinde tahmin anından sonraki kaynak ölçümleri kullanılamaz.
+  Eğitim/test ayrımı sefer düzeyinde yapılır; üretilmiş noktalar bağımsız yeni
+  gözlemler veya değerlendirmede gerçek konum etiketleri sayılmaz.
+
+### 9.9. 3 ve 12 Dakikalık İnterpolasyon Sürümlerini Karşılaştırma
+- `python 12_interpolate_segments.py --compare`, aynı girdi seferlerini tek
+  geçişte okuyup `interpolation_comparison/marmara_interpolated_3min.csv` ve
+  `marmara_interpolated_12min.csv` üretir. İki sürümde örnekleme **60 saniye**dir;
+  değişen parametre yalnızca doldurulabilecek en uzun boşluktur.
+- Ortak `segment_split.csv` ve noktalardaki `dataset_split` alanı, aynı seferin
+  iki sürümde de aynı eğitim/doğrulama/test kümesinde kalmasını sağlar.
+  Varsayılan ayrım `seed=42` ile sefer kimliğinin sabit hash değerinden yaklaşık
+  **%70 eğitim / %15 doğrulama / %15 test** olarak yapılır. Bu, zaman veya gemi
+  bazında holdout değildir. `interpolation_comparison_summary.json` sayıları saklar.
+- Aynı model mimarisi ve ayarları iki girdiyle ayrı eğitilir. Demirli ve direkt
+  modeller ayrı tutulur. Eşik seçimi doğrulama kümesinde yapılır; test son
+  değerlendirmeye ayrılır. Bu betikler bir model mimarisi seçmez veya eğitmez.
+- `13_compare_eta_predictions.py`, `mmsi, segment_id, predicted_duration_min`
+  kolonlarına sahip iki model çıktısını aynı doğrulama/test seferlerinde ölçer.
+  Gerçek toplam segment süresi orijinal `marmara_segment_summary.csv` dosyasından
+  alınır; hedef interpolasyon noktalarından üretilmez. Eksik/fazla/yinelenen
+  seferler kabul edilmez; genel, direkt ve demirli MAE (dakika) ayrı raporlanır.
+  Kısmi segmentlerin süresi gerçek liman ETA'sı sayılmaz; tamamlanmış sefer
+  deneyinde ortak manifest iki model için aynı uygun seferlerle filtrelenmelidir.
+
+### 9.10. MMSI Bazında Gemi Uzunluğu Tablosu
+
+- `14_fetch_vessel_lengths.py`, ham CSV'deki MMSI'leri ve mevcut statik boy
+  alanlarını ayrı `vessel_lengths` çıktılarında birleştirir. Orijinal AIS,
+  liman listeleri ve segmentasyon çıktıları değiştirilmez.
+- Ham `length` alanı tercih edilir; gemi için tamamen eksikse geçerli
+  `to_bow + to_stern` ölçüleri kullanılır. Sıfır/eksik boylar doldurulmaz.
+  Pozitif ölçüler arasında en sık boyun payı varsayılan en az %90 olmalıdır;
+  uyuşmazlıklar ve birden fazla IMO bildiren MMSI'ler kontrole ayrılır.
+- İsteğe bağlı `--fetch`, VesselFinder'ın ücretli resmî API'sinden MMSI ile
+  AIS + Master verisi ister; API anahtarı ortam değişkenindedir. Öncelik
+  Master LOA'dadır; AIS `A+B` kullanımı ayrı etiketlenir. Güncel IMO, ham IMO
+  ile uyuşmazsa uzunluk aktarılmaz. Güncel kayıt, tarihsel kimlik teyidi sayılmaz.
+- `--verified-csv`, kaynak URL'si ve kontrol zamanı bulunan manuel web
+  kontrollerini aktarır. Bunlar API sonuçlarıyla aynı etiket altında sunulmaz.
+- İlk çalıştırmada 13.968.687 satırdan **3.373 MMSI** çıkarılmış, yalnızca
+  **4 geminin ham uzunluğu** bulunmuştur. VesselFinder'da ayrıca 3 örnek gemi
+  kontrol edilmiştir. API anahtarı olmadığı için toplu dış kaynak taraması
+  yapılmamıştır; bu liste tamamlanmış bir gemi uzunluğu veri seti değildir.
+
+### 9.11. MMSI Listesinin VesselFinder Web Taraması
+
+- Kullanıcının her MMSI'yi web sitesinde arama isteği için
+  `15_fetch_vesselfinder_web_lengths.py` eklendi. `14` ile çıkarılan 3.373
+  benzersiz MMSI, açık arama ve gemi detay sayfaları üzerinden işlenir.
+- Detay sayfasındaki MMSI tam eşleşmeden uzunluk aktarılmaz. Hizmette olma
+  filtresi kapatılarak eski gemiler de aranır. `LOA` ve `AIS_LENGTH_BEAM`
+  alanları ayrı etiketlenir; bulunamayan numara ve eksik uzunluk ayrılır.
+- Her sonuç kaynak URL'si ve kontrol zamanıyla ayrı web çıktı dosyalarına
+  yazılır. Kesilen tarama tamamlanmış kayıtları yeniden sorgulamadan sürer.
+  Erişim engelinde durur; engel aşma veya CAPTCHA çözme uygulanmaz.
+- Bu çıktı güncel web kaydıdır. Ham AIS'de IMO/ad yoksa tarihsel gemi
+  kimliğinin ayrıca teyit edilmediği dikkate alınmalıdır.
+- Tarama dört iş parçacığıyla eşzamanlı çalışır; ortak istek aralığı varsayılan
+  0,5 saniyedir. Erişim engeli diğer iş parçacıklarına da bildirilir ve yeni
+  istek gönderilmez. Tamamlanan satırlar tek yazıcı tarafından kaydedilir.
+- 28 Kasım 2026'daki ilk web taramasında 253 MMSI denenmiştir: 154 boy
+  bulunmuş, 88 numara sitede bulunamamış, 5 kayıtta boy bulunmamış, 6 sorgu
+  bağlantı zaman aşımına uğramıştır. 3.120 MMSI henüz sorgulanmamıştır.
+  Son bağlantı denemeleri TCP bağlantı zaman aşımı verdiği için tüm listenin
+  taraması tamamlanamamıştır. Bulunamayan gemi ile ağ hatası karıştırılmaz.
+
+### 9.12. VesselFinder İndeks Kopyaları ve Son Birleştirme
+
+- Canlı site hem HTTP istemcisinde hem normal tarayıcıda bağlantı zaman aşımı
+  vermiş, aynı anda ITU sitesine erişim çalışmıştır. Bu nedenle canlı ölçülere ek
+  olarak Codex web aramasıyla VesselFinder gemi sayfalarının indeks kopyaları
+  sorgulanmıştır. Başka bir gemi veri sağlayıcısına ait ölçüler kullanılmamıştır.
+- Her ölçü tam MMSI eşleşmesiyle çıkarılmıştır. Sorgular tekli veya küçük MMSI
+  gruplarıyla yapılmış; kaynak URL'si, tarama yaşı ve erişim yöntemi saklanmıştır.
+  Toplu aramanın sonuç sınırı kontrol edilerek son turda grup başına en fazla
+  üç MMSI kullanılmıştır. Kaynakta sonuçsuz görünen 20 örnek tekli sorguyla da
+  kontrol edilmiş, bu örneklerde ek ölçü bulunmamıştır.
+- `16_merge_vesselfinder_index.py`, indeks sonuçlarını canlı web sonuçlarıyla
+  birleştirir. Canlı ölçüye öncelik verilir. `DIRECT_WEB` ve `SEARCH_INDEX`
+  ayrıdır; indeks kopyası güncel canlı sorgu olarak sunulmaz. İndeksten boy
+  alınamaması, geminin canlı sitede bulunmadığını kanıtlamaz.
+- **Nihai sorgu kapsamı: 3.373 / 3.373 MMSI.** 1.249 MMSI için pozitif boy
+  alınmıştır: 154 canlı web, 1.095 indeks kopyası. Boyların 927'si `LOA`,
+  322'si `AIS_LENGTH_BEAM` türündedir. 2.124 MMSI için boy doğrulanamamıştır;
+  bu alanlar boş bırakılmıştır. Bütün gemilerin uzunluğu bulunmuş değildir.
+- Son dosyalar `vessel_lengths/mmsi_uzunluk_sonuc.csv` (tüm liste),
+  `eslesen_gemi_uzunluklari.csv` (1.249 eşleşme), `cozulemeyen_mmsi.csv`
+  (2.124 doğrulanamayan boy) ve `birlesik_uzunluk_ozeti.json` dosyalarıdır.
+  `index_batches` dizini kaynaklı ölçüleri ve gönderilen MMSI sorgularını saklar.
+  2024 veri dönemindeki tarihsel gemi kimliği ayrıca teyit edilmiş değildir.
+>>>>>>> Stashed changes

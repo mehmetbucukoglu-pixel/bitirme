@@ -1,0 +1,16 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GitHub veri entegrasyon raporu</title><style>body{font:16px/1.6 system-ui;max-width:1050px;margin:36px auto;padding:20px;color:#17313a}td,th{padding:10px;border-bottom:1px solid #ddd;text-align:left}table{width:100%;font-size:14px}code{overflow-wrap:anywhere}</style>
+<h1>GitHub veri entegrasyon raporu</h1><p>Kaynak commit <code>a7128c065a0aea31fc5d4763aa7486252b3ddfba</code></p>
+<p><strong>Durum AWAITING_TEAM_DATA</strong></p><p>Depodaki özet 12,642 segment ve 1,823 MMSI bildiriyor.
+Limanlar arası segment 5,178; ekibin dört kategorili ETA havuzu 7,007.</p>
+<p>Bu sayılar ekip raporundan okundu. Gerçek CSV satırlarıyla doğrulama veri tesliminde yapılacak.</p>
+<table><tr><th>Girdi</th><th>Dosya</th><th>Durum</th></tr><tr><td>segment_summary</td><td>C:\Users\alpha\Documents\GitHub\bitirme\marmara_segment_summary.csv</td><td>Bekleniyor</td></tr><tr><td>point_observations</td><td>C:\Users\alpha\Documents\GitHub\bitirme\interpolation_comparison\marmara_interpolated_3min.csv</td><td>Bekleniyor</td></tr><tr><td>current_port_registry</td><td>C:\Users\alpha\Documents\GitHub\bitirme\Marmara_Liman_Listesi_v2.csv</td><td>Bekleniyor</td></tr></table>
+<h2>Uyarlanan bağlantı</h2><p>global_segment_id → segment_id bağlantısı, ilk 30 dakika, interpolasyon kaynak bitiş zamanı ve gerçek/üretilmiş nokta ayrımı kullanılıyor.
+Random Forest/CatBoost tablosu ve LSTM/GRU dizileri aynı segment sırasıyla hazırlanıyor.</p>
+<p>İlk varış limanı deneyinde PORT_TO_PORT kayıtları kullanılıyor. Kapı uçlu kayıtlar ayrı ETA havuzunda korunuyor.
+Segment tabanlı bu önizleme tam fiziksel seferin bütünlüğünü ayrıca sertifikalandırmıyor.</p>
+<h2>Deney sınırları</h2><p>3 ve 12 dakikalık interpolasyon dosyaları ayrı çalıştırılıp aynı test segmentlerinde karşılaştırılacak.
+Temizlemenin gelecekteki gözlemlere bağımlılığı ve kalkışın tahmin anında teyit edilebilirliği henüz doğrulanmadı.
+Toplam rota hızları ve demirleme bilgileri özellik tablosuna eklenmiyor.</p>
+<p>Rehberde bulunan fakat depoda bulunamayan betikler yok.</p>
+<p><a href="integration_report.json">Makine tarafından okunabilir rapor</a></p></html>

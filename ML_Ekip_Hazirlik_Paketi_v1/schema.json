@@ -1,0 +1,403 @@
+{
+  "schema_version": "0.1.0-draft",
+  "status": "DRAFT_FOR_TEAM_REVIEW",
+  "title": "İlk 30 dakikadan varış limanı tahmini için veri teslim şeması",
+  "purpose": "Segmentasyon ve interpolasyon ekibinden model hazırlama ekibine veri teslimi.",
+  "reviewed_local_commit": "a08710a4e250662ca12ac38e504b28a76210b800",
+  "source_code_sha256": "cb3fa8312d840c2b874163744bba6ab2c464b3d526d77865343751ae013652dc",
+  "observed_local_state": "Yerel ortak repo kaynak kodu ve dokümanları incelendi. Bu adımda uzak senkronizasyon veya gerçek sefer dosyası denetimi yapılmadı.",
+  "format": "Parquet tercih edilir; CSV de kabul edilir. CSV dizileri JSON metni olarak yazılır. JSON boş değer null, CSV boş hücredir.",
+  "tables": {
+    "trips": {
+      "suggested_file": "trips.parquet",
+      "row_unit": "Bir tam liman seferi",
+      "primary_key": [
+        "trip_id"
+      ],
+      "fields": [
+        {
+          "name": "trip_id",
+          "type": "string",
+          "requirement": "required",
+          "role": "join",
+          "explanation": "Bir tam seferin veri sürümü içinde tekil kimliği.",
+          "current_source": "run_id + doğrulanmış port_voyage_id. Segment ID doğrudan sefer sayılmaz."
+        },
+        {
+          "name": "mmsi",
+          "type": "string",
+          "requirement": "required",
+          "role": "group_only",
+          "explanation": "9 haneli kimlik. Gemiyi ve bağımsız test grubunu belirler.",
+          "current_source": "mmsi"
+        },
+        {
+          "name": "origin_port_id",
+          "type": "string|null",
+          "requirement": "required_column",
+          "role": "feature_candidate",
+          "explanation": "Gözlenen kalkışın fiziksel liman kodu. Eksik uç boş bırakılır.",
+          "current_source": "voyage_origin_port_code; fiziksel liman sicilinden doğrulanır."
+        },
+        {
+          "name": "destination_port_id",
+          "type": "string|null",
+          "requirement": "required_column",
+          "role": "target",
+          "explanation": "Tam rotadan doğrulanan ilk sonraki fiziksel liman uğrağı.",
+          "current_source": "voyage_dest_port_code; kapı uçları liman olarak çevrilmez."
+        },
+        {
+          "name": "departure_time_utc",
+          "type": "datetime_utc|null",
+          "requirement": "required_column",
+          "role": "window_origin",
+          "explanation": "Liman çıkışı için gözlenen zaman. Segment başlangıcı ile aynı olduğu varsayılmaz.",
+          "current_source": "voyage_departure_time_utc"
+        },
+        {
+          "name": "arrival_time_utc",
+          "type": "datetime_utc|null",
+          "requirement": "required_column",
+          "role": "label_audit",
+          "explanation": "Varışın ilk gözlenen zamanı. Son seyir noktasıyla eşit kabul edilmez.",
+          "current_source": "voyage_arrival_time_utc"
+        },
+        {
+          "name": "departure_observed",
+          "type": "boolean|null",
+          "requirement": "required_column",
+          "role": "eligibility",
+          "explanation": "Kalkışın gözlenip gözlenmediği. Bilinmiyor ise null.",
+          "current_source": "Yeni doğrulama alanı."
+        },
+        {
+          "name": "arrival_observed",
+          "type": "boolean|null",
+          "requirement": "required_column",
+          "role": "eligibility",
+          "explanation": "Hedef liman uğrağının gözlenip gözlenmediği.",
+          "current_source": "Yeni doğrulama alanı."
+        },
+        {
+          "name": "departure_available_at_utc",
+          "type": "datetime_utc|null",
+          "requirement": "required_column",
+          "role": "availability",
+          "explanation": "Kalkış kararını vermek için kullanılan en geç bilgi zamanı. Tahmin anında kalkışın belirlenebilirliğini denetler.",
+          "current_source": "Yeni alan; karar ve ön işleme bağımlılıkları izlenir."
+        },
+        {
+          "name": "route_scope",
+          "type": "enum",
+          "requirement": "required",
+          "role": "eligibility",
+          "explanation": "MARMARA_INTERNAL, EXTERNAL_OR_TRANSIT veya UNKNOWN. Gözlenen uçlar ve kapılarla doğrulanır.",
+          "current_source": "Yeni alan. İzmit kapısı iç sınırdır; tek başına dış deniz geçişi sayılmaz."
+        },
+        {
+          "name": "trip_status",
+          "type": "enum",
+          "requirement": "required",
+          "role": "eligibility",
+          "explanation": "COMPLETE, INCOMPLETE veya UNKNOWN. Eksik seferler incelemede korunur.",
+          "current_source": "Yeni alan; segment kategorisiyle tek başına doldurulmaz."
+        },
+        {
+          "name": "quality_flags",
+          "type": "array[string]",
+          "requirement": "required",
+          "role": "audit",
+          "explanation": "Kalite sorunlarının nedenleri. Boş liste için inceleme tamamlanmış olmalı, aksi halde QUALITY_NOT_ASSESSED.",
+          "current_source": "Mevcut long_duration_flag ve duration_check_status ayrı nedenlerle taşınabilir."
+        },
+        {
+          "name": "source_segment_ids",
+          "type": "array[string]",
+          "requirement": "required",
+          "role": "lineage",
+          "explanation": "Tam seferle ilişkili bütün global_segment_id değerleri.",
+          "current_source": "global_segment_id / nokta tablosundaki segment_id eşleştirmesi."
+        },
+        {
+          "name": "physical_berth_verification",
+          "type": "enum",
+          "requirement": "required",
+          "role": "audit",
+          "explanation": "VERIFIED, CANDIDATE veya UNKNOWN. Liman dairesi tek başına fiziksel rıhtım doğrulaması oluşturmaz.",
+          "current_source": "Yeni kanıt alanı."
+        },
+        {
+          "name": "arrival_confirmation_time_utc",
+          "type": "datetime_utc|null",
+          "requirement": "optional",
+          "role": "label_audit",
+          "explanation": "Varış duraklamasının teyit zamanı.",
+          "current_source": "Varsa ziyaret tespitinden."
+        }
+      ]
+    },
+    "points": {
+      "suggested_file": "points.parquet",
+      "row_unit": "Bir gerçek veya üretilmiş AIS noktası",
+      "primary_key": [
+        "point_id"
+      ],
+      "fields": [
+        {
+          "name": "point_id",
+          "type": "string",
+          "requirement": "required",
+          "role": "lineage",
+          "explanation": "Nokta dosyasında tekil ID. Kaynak gözlem veya üretilen nokta izlenir.",
+          "current_source": "Yeni alan; mevcut kaynak ID korunabilir."
+        },
+        {
+          "name": "trip_id",
+          "type": "string",
+          "requirement": "required",
+          "role": "join",
+          "explanation": "Tam sefer tablosuna bağlantı.",
+          "current_source": "Doğrulanmış sefer–segment eşleştirmesi."
+        },
+        {
+          "name": "timestamp",
+          "type": "datetime_utc",
+          "requirement": "required",
+          "role": "window_filter",
+          "explanation": "Gözlenen veya üretilen noktanın temsil ettiği zaman.",
+          "current_source": "timestamp"
+        },
+        {
+          "name": "latitude",
+          "type": "float|null",
+          "requirement": "required_column",
+          "role": "feature_candidate",
+          "explanation": "WGS84 enlem, derece. Geçersiz konum ayrıca bayraklanır.",
+          "current_source": "latitude"
+        },
+        {
+          "name": "longitude",
+          "type": "float|null",
+          "requirement": "required_column",
+          "role": "feature_candidate",
+          "explanation": "WGS84 boylam, derece.",
+          "current_source": "longitude"
+        },
+        {
+          "name": "speed",
+          "type": "float|null",
+          "requirement": "required_column",
+          "role": "feature_candidate",
+          "explanation": "SOG, knot. Eksik/geçersiz hız null kalabilir.",
+          "current_source": "speed"
+        },
+        {
+          "name": "course",
+          "type": "float|null",
+          "requirement": "required_column",
+          "role": "feature_candidate",
+          "explanation": "COG, [0,360) derece; sentinel değer null.",
+          "current_source": "course"
+        },
+        {
+          "name": "heading",
+          "type": "float|null",
+          "requirement": "optional",
+          "role": "feature_candidate",
+          "explanation": "Pruva, [0,360) derece; 511 null.",
+          "current_source": "heading"
+        },
+        {
+          "name": "status",
+          "type": "integer|null",
+          "requirement": "optional",
+          "role": "feature_candidate",
+          "explanation": "AIS seyir durumu, kaynakta varsa. Eksikliği demirleme anlamına gelmez.",
+          "current_source": "Mevcut nokta exportunda yok; kaynakta varsa korunması önerilir."
+        },
+        {
+          "name": "is_interpolated",
+          "type": "boolean|null",
+          "requirement": "required_column",
+          "role": "quality_feature_candidate",
+          "explanation": "Gerçek gözlem false, interpolasyon true, bilinmiyor null.",
+          "current_source": "Yeni alan. Mevcut kayıtlara kanıtsız false atanmaz."
+        },
+        {
+          "name": "available_at_utc",
+          "type": "datetime_utc|null",
+          "requirement": "required_column",
+          "role": "availability",
+          "explanation": "Bu nokta ve hareket alanlarını üretmek için gereken tüm gözlemlerin en geç erişilebilirlik zamanı.",
+          "current_source": "Yeni alan; interpolasyon, yumuşatma ve geleceğe bakan temizlik bağımlılıklarını kapsar."
+        },
+        {
+          "name": "source_before_id",
+          "type": "string|null",
+          "requirement": "conditional",
+          "role": "lineage",
+          "explanation": "İnterpolasyonun önceki gerçek kaynak noktası.",
+          "current_source": "Interpolasyon true ise istenir; ham nokta siciline bağlanır."
+        },
+        {
+          "name": "source_after_id",
+          "type": "string|null",
+          "requirement": "conditional",
+          "role": "lineage",
+          "explanation": "İnterpolasyonun sonraki gerçek kaynak noktası.",
+          "current_source": "Interpolasyon true ise istenir; ham nokta siciline bağlanır."
+        },
+        {
+          "name": "quality_flags",
+          "type": "array[string]",
+          "requirement": "required",
+          "role": "quality_feature_candidate",
+          "explanation": "Nokta hatası, hız eksikliği, konum sıçraması ve belirsiz ön işleme bayrakları.",
+          "current_source": "Yeni alan. Bayrakların hesaplanma zamanı available_at_utc kapsamındadır."
+        },
+        {
+          "name": "x_m",
+          "type": "float|null",
+          "requirement": "optional",
+          "role": "feature_candidate",
+          "explanation": "AEQD Marmara düzleminde doğu-batı bileşeni, metre.",
+          "current_source": "x_m"
+        },
+        {
+          "name": "y_m",
+          "type": "float|null",
+          "requirement": "optional",
+          "role": "feature_candidate",
+          "explanation": "Aynı projeksiyonda kuzey-güney bileşeni, metre.",
+          "current_source": "y_m"
+        },
+        {
+          "name": "length",
+          "type": "float|null",
+          "requirement": "optional",
+          "role": "feature_candidate",
+          "explanation": "Gemi uzunluğu, metre. Eksikliği konum kaydını elemez.",
+          "current_source": "Kaynakta varsa eklenebilir."
+        }
+      ]
+    },
+    "port_registry": {
+      "suggested_file": "ports.parquet",
+      "row_unit": "Bir coğrafi varlık",
+      "primary_key": [
+        "port_id"
+      ],
+      "fields": [
+        {
+          "name": "port_id",
+          "type": "string",
+          "requirement": "required",
+          "role": "lookup",
+          "explanation": "Sürüm içinde tekil fiziksel liman kodu.",
+          "current_source": "Marmara_Liman_Listesi_v2.csv içindeki gerçek kod sütununa eşlenir."
+        },
+        {
+          "name": "port_name",
+          "type": "string",
+          "requirement": "required",
+          "role": "display",
+          "explanation": "Liman adı.",
+          "current_source": "Güncel liman listesi."
+        },
+        {
+          "name": "entity_type",
+          "type": "enum",
+          "requirement": "required",
+          "role": "scope",
+          "explanation": "PORT, TERMINAL, BERTH, GATE veya ANCHORAGE.",
+          "current_source": "Yeni/normalize alan."
+        },
+        {
+          "name": "parent_port_id",
+          "type": "string|null",
+          "requirement": "optional",
+          "role": "hierarchy",
+          "explanation": "Terminal veya rıhtımın bağlı olduğu fiziksel liman.",
+          "current_source": "Ekip tarafından doğrulanır; yakınlıktan otomatik türetilmez."
+        },
+        {
+          "name": "in_marmara_scope",
+          "type": "boolean|null",
+          "requirement": "required_column",
+          "role": "scope",
+          "explanation": "Çalışmanın coğrafi kapsamına dahil olma durumu.",
+          "current_source": "Ekip tarafından sürümlenir."
+        },
+        {
+          "name": "geometry_verification",
+          "type": "enum",
+          "requirement": "required",
+          "role": "audit",
+          "explanation": "VERIFIED, CANDIDATE veya UNKNOWN.",
+          "current_source": "Yeni kanıt alanı."
+        }
+      ]
+    }
+  },
+  "manifest": {
+    "run_id": "Tekil veri üretim sürümü",
+    "generated_at_utc": "Dosya üretim zamanı",
+    "timezone": "UTC",
+    "source_timezone": "Ham zamanın bilinen saat dilimi; bilinmiyorsa UNKNOWN",
+    "source_files": "Dosya adları ve SHA256 değerleri",
+    "code_commit": "Veriyi üreten commit; taslağın incelendiği commit ile karıştırılmaz",
+    "port_registry_version": "Kullanılan liman listesi sürümü ve SHA256",
+    "source_point_registry": "İnterpolasyon kaynak IDlerini çözen gerçek gözlem dosyası",
+    "crs_wkt_or_proj": "x_m/y_m kullanılıyorsa tam projeksiyon tanımı",
+    "units": {
+      "coordinates": "degrees WGS84",
+      "speed": "knot",
+      "course_heading": "degrees",
+      "xy": "meters"
+    },
+    "segmentation_parameters": "12 dakika boşluk, 60 dakika köprüleme dahil gerçek çalıştırma ayarları",
+    "interpolation_parameters": "Zaman adımı, maksimum doldurma boşluğu, yöntem ve kaynak bağlama kuralı",
+    "cleaning_parameters": "Filtreler ve gelecekteki gözlemleri kullanma durumu",
+    "row_counts": "Tablo bazında kayıt, tekil MMSI, sefer sayıları"
+  },
+  "rules": [
+    "Sefer kimliği veri sürümü içinde tekildir. Her nokta ve kaynak segment tek bir doğrulanmış seferle ilişkilendirilir. Bir sefer birden çok segment içerebilir.",
+    "Fiziksel limandan ilk sonraki fiziksel limana uğrak ilişkisi kanıtlanır. İç kapı geçişinde kesilen segmentlerin zinciri korunur. Ham port_voyage_id bu denetimden sonra kullanılır.",
+    "Tahmin anı cutoff = departure_time_utc + 30 dakika. Modele aday noktalarda departure_time_utc <= timestamp <= cutoff ve available_at_utc <= cutoff aranır.",
+    "available_at_utc bilinmiyorsa geleceğe bakılmadığı doğrulanmış sayılmaz. Bu kayıt incelemede kalır. Noktaları sonradan kesmek, geleceğe bakan interpolasyon veya temizlik etkisini gidermez.",
+    "Zamanlar açık UTC ofseti taşır. Saat dilimi bilinmeyen saatler sessizce UTC kabul edilmez. Noktalar sefer içinde artan sırada teslim edilir; aynı anda çelişen gözlemler bayraklanır.",
+    "Koordinatlar küresel sınırlar içinde kontrol edilir. Eksik hız, heading veya course nedeniyle yararlı konum satırı silinmez.",
+    "102.3 SOG eksik, 102.2 doygun değer olarak kaydedilir. 35 knot bir inceleme bayrağıdır. Veri sözleşmesi yeni bir fiziksel hız eleme sınırı koymaz.",
+    "PORT_TO_PORT bir segment kategorisidir. Tek başına Marmara içi tam sefer, fiziksel rıhtım veya 30 dakika gözlem uygunluğu kanıtı sayılmaz.",
+    "İstanbul ve Çanakkale kapı geçişleri kapsam kontrolünde yön ve zincirle incelenir. İzmit kapısı Marmara içindedir; geçilmesi tek başına dış deniz seferi oluşturmaz.",
+    "Tam rota varış etiketini ve denetimi belirler. destination_port_id, arrival_time_utc, tam rota ortalama/maksimum hız, toplam mesafe, duration_check_status ve tam rota demirleme bilgisi model girdisi yapılmaz.",
+    "MMSI kimlik ve ayrı gemi testi içindir. İlk modelin hareket özelliklerine kimlik olarak eklenmez.",
+    "Demirleme kuralı için sonradan biriken toplam bekleme kullanılmaz. 30. dakikadaki bilgilerle hesaplanmış ön pencere özellikleri ayrıca üretilebilir.",
+    "Öğrenilen rota sıklıkları, benzerlik arşivi, ölçekleme ve kalibrasyon yalnız eğitim bölümünde kurulur. Aynı tam seferin parçaları farklı veri bölümlerine dağıtılmaz."
+  ],
+  "training_eligibility": {
+    "status": "PENDING_UNTIL_PREFIX_QUALITY_RULES_ARE_FINAL",
+    "export_fields": [
+      "trip_id",
+      "complete_internal_port_trip",
+      "prefix_end_utc",
+      "prefix_raw_point_count",
+      "prefix_interpolated_point_count",
+      "prefix_max_gap_seconds",
+      "prefix_availability_verified",
+      "physical_berth_verification",
+      "training_eligible_30m",
+      "eligibility_reasons"
+    ],
+    "principle": "Eksik kanıtta uygunluk UNKNOWN kalır; nedenleri raporlanır. Kaydı eğitimden ayırmak ham kaydı silmez."
+  },
+  "pending_decisions": [
+    "İnterpolasyon adımı ve maksimum doldurma aralığı ekip tarafından kesinleştirilecek.",
+    "Ön pencere için asgari gerçek gözlem sayısı ve kabul edilecek boşluklar histogramlarla seçilecek.",
+    "30 dakikadan kısa seferler ayrı raporlanacak. Ana 30 dakika deneyine giriş kuralı ekipçe kesinleştirilecek.",
+    "Aynı limana dönüşlerin gerçek sefer / sınır titremesi ayrımı mevcut roundtrip denetimiyle belirlenecek.",
+    "Geometri kanıtı CANDIDATE olan seferler ayrı deney grubu olarak raporlanacak. Fiziksel rıhtım doğrulaması otomatik kabul edilmeyecek."
+  ],
+  "implementation_scope": "Veri sözleşmesi taslağı; doğrulayıcı, eğitim kodu veya model eğitimi içermez."
+}

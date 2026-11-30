@@ -1,0 +1,23 @@
+{
+  "schema_version": "0.1.0-draft",
+  "delivery_ready": false,
+  "run_id": null,
+  "generated_at_utc": null,
+  "timezone": "UTC",
+  "source_timezone": null,
+  "code_commit": null,
+  "port_registry_version": null,
+  "source_files": [],
+  "source_point_registry": null,
+  "crs_wkt_or_proj": null,
+  "units": {
+    "latitude_longitude": "degrees WGS84",
+    "speed": "knot",
+    "course_heading": "degrees",
+    "x_y": "meters"
+  },
+  "segmentation_parameters": {},
+  "interpolation_parameters": {},
+  "cleaning_parameters": {},
+  "row_counts": {}
+}

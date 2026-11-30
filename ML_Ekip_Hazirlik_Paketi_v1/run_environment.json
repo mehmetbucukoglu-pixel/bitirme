@@ -1,0 +1,26 @@
+{
+  "python_version": "3.11.5",
+  "python_build": "3.11.5 | packaged by Anaconda, Inc. | (main, Sep 11 2023, 13:26:23) [MSC v.1916 64 bit (AMD64)]",
+  "python_executable": "C:\\Users\\alpha\\Documents\\GitHub\\bitirme\\ML_Ekip_Hazirlik_Paketi_v1\\.venv_local\\Scripts\\python.exe",
+  "base_prefix": "C:\\Users\\alpha\\anaconda3",
+  "packages": {
+    "numpy": "1.24.3",
+    "pandas": "2.0.3",
+    "pyarrow": "11.0.0"
+  },
+  "tests": {
+    "run": 9,
+    "passed": 9,
+    "exit_code": 0
+  },
+  "imports": {
+    "3min": {
+      "exit_code": 0,
+      "status": "AWAITING_TEAM_DATA"
+    },
+    "12min": {
+      "exit_code": 0,
+      "status": "AWAITING_TEAM_DATA"
+    }
+  }
+}

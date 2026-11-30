@@ -1,0 +1,81 @@
+ML EKİP HAZIRLIK PAKETİ — YEREL DENEME SONUCU
+Tarih: 30 Kasım 2026
+
+SONUÇ
+Paket açıldı ve özgün Python betikleri değiştirilmeden çalıştırıldı.
+9 sentetik kontrolün tamamı geçti. Bu sonuç gerçek AIS verisini doğrulamaz.
+3min ve 12min import komutları 0 çıkış koduyla tamamlandı; iki raporun durumu
+AWAITING_TEAM_DATA. Gerçek veri hazırlığı eksik girdiler nedeniyle yapılamadı.
+segment_preparation_review.csv ve model girdileri üretilmedi.
+
+ÇALIŞMA KLASÖRÜ
+C:/Users/alpha/Documents/GitHub/bitirme/ML_Ekip_Hazirlik_Paketi_v1
+
+PYTHON VE BAĞIMLILIKLAR
+Çalışan ortam: .venv_local (mevcut Anaconda ortamının paketlerini kullanır).
+Python: 3.11.5
+numpy: 1.24.3
+pandas: 2.0.3
+pyarrow: 11.0.0
+Tam ortam bilgisi: run_environment.json
+
+İLK KURULUM DENEMESİ
+Sistemdeki python komutu erişilemeyen WindowsApps kısayoluna işaret ediyordu.
+Codex ile gelen Python 3.12.14 ile .venv oluşturuldu. Bu ortamdaki
+pip install -r requirements.txt komutu şu hata ile 1 çıkış kodu verdi:
+ERROR: Could not find a version that satisfies the requirement numpy (from versions: none)
+ERROR: No matching distribution found for numpy
+Tam çıktı: setup_terminal_output.txt
+
+Ardından mevcut Anaconda Python'u ile ayrı .venv_local oluşturuldu.
+Bu ortamda pip install --no-index -r requirements.txt başarılı oldu;
+paketler zaten kurulu olduğundan indirme gerekmedi.
+
+ÇALIŞTIRILAN KOMUTLAR (yukarıdaki çalışma klasöründe, PowerShell)
+& 'C:/Users/alpha/anaconda3/python.exe' -m venv --system-site-packages .venv_local
+& '.\.venv_local\Scripts\python.exe' -m pip install --no-index -r requirements.txt
+& '.\.venv_local\Scripts\python.exe' -m unittest -v test_prepare test_team_import
+
+& '.\.venv_local\Scripts\python.exe' import_team.py --repo 'C:/Users/alpha/Documents/GitHub/bitirme' --delivery 'C:/Users/alpha/Documents/GitHub/bitirme' --points 'C:/Users/alpha/Documents/GitHub/bitirme/interpolation_comparison/marmara_interpolated_3min.csv' --output 'prepared_3min'
+
+& '.\.venv_local\Scripts\python.exe' import_team.py --repo 'C:/Users/alpha/Documents/GitHub/bitirme' --delivery 'C:/Users/alpha/Documents/GitHub/bitirme' --points 'C:/Users/alpha/Documents/GitHub/bitirme/interpolation_comparison/marmara_interpolated_12min.csv' --output 'prepared_12min'
+
+VERİ YOLLARI VE EKSİKLER
+--repo gerçek Git deposuna bağlandı. Yerel HEAD:
+a7128c065a0aea31fc5d4763aa7486252b3ddfba
+--delivery için depo, --points için README_INTERPOLASYON.md içindeki
+varsayılan interpolation_comparison çıktı yolları kullanıldı.
+Bu yollar gerçek dosya bulunmuş gibi sunulmuyor: dört girdi de eksik.
+
+C:/Users/alpha/Documents/GitHub/bitirme/marmara_segment_summary.csv
+C:/Users/alpha/Documents/GitHub/bitirme/Marmara_Liman_Listesi_v2.csv
+C:/Users/alpha/Documents/GitHub/bitirme/interpolation_comparison/marmara_interpolated_3min.csv
+C:/Users/alpha/Documents/GitHub/bitirme/interpolation_comparison/marmara_interpolated_12min.csv
+
+Kullanıcı profilinde bu dosya adlarıyla arama yapıldı. Yalnızca 15 Kasım
+tarihli eski segmentasyon CSV'leri bulundu. Eski özetin başlığında
+pure_sailing_min, anchorage_wait_min, anchorage_lat ve anchorage_lon yok;
+eski rapor ayrıca ANCHOR_TO_PORT / ANCHOR_TO_ANCHOR kategorilerini kullanıyor.
+Dolayısıyla güncel dondurulmuş segmentasyon sözleşmesine uygun girdi olarak
+kullanılmadı. İnterpolasyon CSV'si bulunamadı. Ham marmara_1week.csv mevcut,
+ancak bu denemede veri hattı yeniden üretilmedi.
+
+Eski çalışma klasörü:
+C:/Users/alpha/.codex/visualizations/2026/11/15/01a1def5-3082-7bd2-8741-6116d3a94036/marmara-resources/run
+
+TESLİM DOSYALARI
+prepared_3min/integration_report.json ve integration_report.html
+prepared_12min/integration_report.json ve integration_report.html
+test_terminal_output.txt: 9 kontrolün tam terminal çıktısı.
+import_3min_terminal_output.txt ve import_12min_terminal_output.txt: import çıktıları.
+setup_terminal_output.txt: ilk başarısız bağımlılık kurulumunun çıktısı.
+local_requirements_terminal_output.txt: mevcut paketlerle başarılı kurulum.
+
+Raporlardaki 12.642 segment ve diğer veri sayıları depodaki
+segmentasyon_ozeti.json dosyasından aktarılmıştır; teslim CSV satırlarıyla
+doğrulanmış sayılar değildir. Sentetik test çıktısındaki
+RETROSPECTIVE_PREVIEW_READY yalnız test verisine aittir.
+
+Çalışma sırasında deponun başka değişiklikler aldığı ve ortak dokümanda
+birleştirme çakışması bulunduğu görüldü. Bu denemede mevcut depo dosyalarına,
+Git durumuna ve orijinal liman Excel dosyasına müdahale edilmedi.

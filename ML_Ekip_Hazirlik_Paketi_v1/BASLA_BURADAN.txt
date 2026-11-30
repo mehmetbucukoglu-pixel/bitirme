@@ -1,0 +1,128 @@
+﻿EKİP İÇİN MODEL HAZIRLIK PAKETİ
+30 Kasım 2026
+
+Bu ZIP'i açın. Komutları ZIP'ten çıkardığınız klasörde çalıştırın.
+Python 3.10+ ve Git gerekli. Python 3.12 ile kontrol edildi.
+Bu paket ilk 30 dakikadan VARIŞ LİMANI tahmini için girdi hazırlar.
+Model eğitimi ve başarı ölçümü sonraki aşamadır.
+
+1. KURULUM
+
+Windows PowerShell
+  python -m venv .venv
+  .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+  .\.venv\Scripts\python.exe -m unittest -v test_prepare test_team_import
+
+macOS / Linux
+  python3 -m venv .venv
+  .venv/bin/python -m pip install -r requirements.txt
+  .venv/bin/python -m unittest -v test_prepare test_team_import
+
+Beklenen sonuç 9 sentetik kontrolün geçmesidir.
+Bu kontroller kendi gerçek verinizin doğrulandığı anlamına gelmez.
+
+2. MEVCUT EKİP CSV'LERİNİ BAĞLAMA — ÖNERİLEN YOL
+
+Dosyaların adını veya ortak segmentasyon kodunu değiştirmeniz gerekmez.
+Özet ve liman listesi aynı teslim klasöründe bulunsun.
+
+  marmara_segment_summary.csv
+  Marmara_Liman_Listesi_v2.csv
+  marmara_interpolated_3min.csv
+  marmara_interpolated_12min.csv
+
+Windows örneği. C:/... yollarını kendi bilgisayarınıza göre değiştirin.
+
+  .\.venv\Scripts\python.exe import_team.py --repo "C:/projeler/bitirme" --delivery "C:/teslim" --points "C:/teslim/marmara_interpolated_3min.csv" --output "prepared_3min"
+
+  .\.venv\Scripts\python.exe import_team.py --repo "C:/projeler/bitirme" --delivery "C:/teslim" --points "C:/teslim/marmara_interpolated_12min.csv" --output "prepared_12min"
+
+--repo Git deposunun klasörüdür. İçinde .git ve segmentasyon_ozeti.json bulunmalı.
+--delivery güncel CSV dosyalarının klasörüdür. Repo ile aynı olabilir.
+--points kullanılacak gerçek nokta dosyasının yoludur.
+--output her sürüm için ayrı bir çıktı klasörüdür.
+
+Tek interpolasyon dosyasının adı marmara_interpolated_trajectories.csv ise
+--points verilmediğinde teslim klasöründen bu adla okunur.
+
+Yalnız gerçek AIS gözlemleriyle ön deneme yapmak için
+  .\.venv\Scripts\python.exe import_team.py --repo "C:/projeler/bitirme" --delivery "C:/teslim" --points "C:/teslim/marmara_segmented_trajectories.csv" --observed-points --output "prepared_observed"
+
+--observed-points yalnız gerçekten interpolasyon içermeyen kaynak için kullanılır.
+
+3. EKİP ŞEMASININ ÖZETİ
+
+Özet dosyasında zorunlu alanlar
+  global_segment_id, mmsi, segment_category, origin_type, origin_port_code,
+  dest_type, dest_port_code, start_time_utc, end_time_utc, duration_min,
+  pure_sailing_min, anchorage_wait_min
+
+Nokta dosyasında zorunlu alanlar
+  segment_id, mmsi, timestamp, latitude, longitude, speed, course
+
+İnterpolasyon için ayrıca korunması gereken alanlar
+  is_interpolated         true/false veya 1/0
+  source_end_time_utc     noktayı üretmekte kullanılan sağ kaynak zaman damgası
+  available_at_utc        varsa temizleme dahil en geç kaynak gözlem zamanı
+
+Liman dosyasında bu adaptörün zorunlu tuttuğu alan
+  port_code              benzersiz ve PORT_TO_PORT uçlarındaki kodlarla uyumlu
+
+Liman dosyasındaki koordinat, şekil ve yarıçap kolonlarını koruyun.
+Ayrıntılı ortak şema DATA_CONTRACT.md içindedir.
+
+Özet.global_segment_id ile Nokta.segment_id aynı kimliği taşımalı.
+Eşleşen kayıtlarda MMSI da aynı olmalı.
+MMSI ve kimlikler metin olarak okunur.
+Zamanlar açık saat dilimi içermeli, örneğin 2024-07-01T10:00:00Z.
+Hız knot, koordinatlar WGS84 derece, course 0–360 derece.
+Bilinmeyen interpolasyon kökeni gerçek gözlem diye işaretlenmemeli.
+Sağ kaynak zamanı 30. dakikayı aşan ara nokta ilk pencereye alınmaz.
+
+4. ÇIKTILAR VE İLK DENEME
+
+  integration_report.html        tarayıcıda açılacak teslim raporu
+  integration_report.json        dosya yolları, eksikler, commit, SHA256 ve sayılar
+
+Dosyalar ve şema uygunsa ayrıca
+  X_tabular.parquet              Random Forest / CatBoost için hareket özellikleri
+  targets_and_groups.parquet     varış limanı, MMSI ve zamanlar
+  X_sequences.npz               LSTM / GRU için 30 adım × 5 kanal ve maske
+  segment_preparation_review.csv her segment için uygunluk ve dışlama nedeni
+
+Başarılı veri hazırlığı durumu RETROSPECTIVE_PREVIEW_READY.
+Dosya eksikliğinde AWAITING_TEAM_DATA ve eksik yollar raporlanır.
+Özelliklerin ve hedeflerin trip_id sırası aynıdır.
+
+İlk varış limanı deneyinde PORT_TO_PORT, farklı iki liman ve 30 dakikadan
+uzun segmentler kullanılır. En az bir kabul edilen gerçek gözlem gerekir.
+Kapı uçlu kayıtlar bu liman sınıflandırmasının dışında incelemede tutulur.
+Ekibin dört kategorili ETA havuzu DATA_CONTRACT.md içinde ayrıca tanımlıdır.
+
+Segment kimliği fiziksel tam sefer doğrulaması yerine geçmez.
+Asgari pencere kapsamı ve coğrafi etiketler ayrıca gözden geçirilmeli.
+Gelecekteki varış, tam rota hızı ve toplam demirleme X'e katılmaz.
+Toplam demirleme yalnız geriye dönük değerlendirme/etiket tablosunda tutulur.
+Üst akış temizliğinin geleceğe bağımlılığı henüz doğrulanmış değildir.
+3min ve 12min model karşılaştırmasında aynı test segmentlerini kullanın.
+
+5. ALTERNATİF ÜÇ TABLOLU TESLİM
+
+schema.json daha ayrıntılı tam sefer teslim TASLAĞIDIR.
+Ortak DATA_CONTRACT.md ile ekip adaptörü yukarıdaki önerilen yoldur.
+input/ dosyaları başlık ve boş manifest şablonudur. Örnek gerçek veri içermez.
+Bu taslağı kullanacaksanız trips, points, port_registry ve manifest dosyalarını
+doldurup delivery_ready=true yaptıktan sonra prepare.py çalıştırın.
+Ekip CSV'lerini input altına yeniden adlandırarak koymayın.
+
+6. GERİ GÖNDERİLECEKLER
+
+integration_report.json ve varsa segment_preparation_review.csv dosyasını,
+çalıştırdığınız komutu, Python sürümünü ve hata varsa terminal çıktısını iletin.
+Büyük AIS dosyasını göndermeden önce bu küçük raporlarla teşhis yapabiliriz.
+
+Kaynak kontrolünde esas alınan repo
+  https://github.com/mehmetbucukoglu-pixel/bitirme
+  main / a7128c065a0aea31fc5d4763aa7486252b3ddfba
+
+Paket yalnız yerel dosyaları okur/yazar ve yerel commit kimliğini okur.
