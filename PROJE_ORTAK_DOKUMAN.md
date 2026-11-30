@@ -267,10 +267,10 @@ Kapı geçişleri duruş gerektirmez; gemi çizgiyi kestiği an tam zaman damgas
 - **Sanal Kapılar, Tampon & Yakınlık Tamamlaması (`03_trajectory_segmentation.py`):**
   - Çanakkale kapısı `+4 km` doğuya kaydırılıp karadan karaya uzatıldı + `2 km` batı tamponu + `<= 15 km` deterministik yönelim tamamlaması.
   - İstanbul kapısına `2 km` kuzey tamponu (`< 5 km` çok yakın boğaz-liman geçişleri elendi).
-  - İzmit kapısı **Osmangazi Köprüsü** hattına taşındı (`starts_on_entry=False`, bitişte normal çalışır; yakınlık tamamlamasında ise yalnızca batıya/Marmara'ya doğru açılan segmentlere izin verilir, doğuya/körfez içine doğru açılan `137` ham / net `112` yanlış segment elenir).
-  - Aynı kapıdan gir-çık (`same_gate`: `2,011`) ve kapı dışı (`12,679`) segmentler elendi.
+  - İzmit kapısı **Osmangazi Köprüsü** hattına taşındı (`starts_on_entry=False`, bitişte normal çalışır; yakınlık tamamlamasında da `starts_on_entry=False` olduğu için `GATE-IZMIT` kapısından hiçbir segment açılmaz, doğuya/körfez içine doğru açılan `137` ham yanlış segment elenir).
+  - Aynı kapıdan gir-çık (`same_gate`: `2,001`) ve kapı dışı (`12,679`) segmentler elendi.
 - **Hız Başlangıcı & Köprüleme:** Liman dairesi içinde yalnızca düşük hızlı duruş noktaları `PORT_STOP` sayılıyor; segment hızın başladığı ilk noktadan başlıyor. Açık deniz ana trafik koridoru `180 dk`'ya kadar, demirde/duruşta yerinde kalış (`<= 500 m`) ise **süre sınırı olmadan** köprüleniyor (`96,398 / 109,566` = %88.0).
 - **Süreler & Görselleştirme:** `pure_sailing_min`, `starts_at_anchorage`, `ends_at_anchorage`, `marginal_visit_count`, `marginal_visit_min` eklendi; [marmara_segment_galerisi.html](file:///c:/Users/Lenovo/Desktop/BITIRME%20SON/marmara_segment_galerisi.html) (rastgele 100 örnek) ve [partial_segmentler_isi_haritasi.html](file:///c:/Users/Lenovo/Desktop/BITIRME%20SON/partial_segmentler_isi_haritasi.html) (uydu üzerinde Giriş/Çıkış Gap + opsiyonel `PORT_ROUNDTRIP`) üretildi.
-- **Segmentasyon v1 Freeze Bilançosu (`12,635` segment, `1,820` MMSI):**
-  - **Eğitim Seti (4 Tam Uçtan Uca Kategori — `7,017` segment, %55.5):** `PORT_TO_PORT`: **5,178 (%41.0)**, `PORT_TO_GATE`: **769 (%6.1)**, `GATE_TO_PORT`: **585 (%4.6)**, `GATE_TO_GATE`: **485 (%3.8)**.
-  - **Eğitim Dışı Bırakılanlar (`5,618` segment, %44.5):** `PORT_ROUNDTRIP`: **2,814 (%22.3)**, `PORT_DEPARTURE`: **882 (%7.0)**, `PORT_ARRIVAL`: **865 (%6.8)**, `PARTIAL`: **481 (%3.8)**, `GATE_DEPARTURE`: **288 (%2.3)**, `GATE_ARRIVAL`: **288 (%2.3)**.
+- **Segmentasyon v1 Freeze Bilançosu (`12,642` segment, `1,823` MMSI):**
+  - **Eğitim Seti (4 Tam Uçtan Uca Kategori — `7,007` segment, %55.4):** `PORT_TO_PORT`: **5,178 (%41.0)**, `PORT_TO_GATE`: **769 (%6.1)**, `GATE_TO_PORT`: **576 (%4.6)**, `GATE_TO_GATE`: **484 (%3.8)**.
+  - **Eğitim Dışı Bırakılanlar (`5,635` segment, %44.6):** `PORT_ROUNDTRIP`: **2,814 (%22.3)**, `PORT_DEPARTURE`: **882 (%7.0)**, `PORT_ARRIVAL`: **874 (%6.9)**, `PARTIAL`: **485 (%3.8)**, `GATE_ARRIVAL`: **296 (%2.3)**, `GATE_DEPARTURE`: **284 (%2.2)**.

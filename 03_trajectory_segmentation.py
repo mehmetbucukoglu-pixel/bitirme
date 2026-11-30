@@ -732,7 +732,7 @@ def segment_trajectories(
     snapped_orig = 0
     snapped_dest = 0
     izmit_east_bad = np.zeros(len(valid_segs), dtype=bool)
-    for code, name, end_a, end_b, gate_side, _ in VIRTUAL_GATES:
+    for code, name, end_a, end_b, gate_side, starts_on_entry in VIRTUAL_GATES:
         gate_snap_m = 2000.0 if code == "GATE-IZMIT" else 4000.0
         gx, gy = project_to_marmara_xy([end_a[0], end_b[0]], [end_a[1], end_b[1]])
         gdx, gdy = gx[1] - gx[0], gy[1] - gy[0]
@@ -751,16 +751,17 @@ def segment_trajectories(
             dist_to_gate = np.hypot(px - (gx[0] + t * gdx), py - (gy[0] + t * gdy))
             matched = dist_to_gate <= gate_snap_m
 
-            # İzmit Körfezi Kapısı'ndan segment yalnızca batıya (Marmara'ya) giderken açılabilir;
-            # doğuya (körfez içine) doğru başlayan bu yanlış segmentler elenir.
-            if code == "GATE-IZMIT" and is_orig_side:
-                x1_arr = valid_segs.loc[open_mask, "x1"].to_numpy()
-                y1_arr = valid_segs.loc[open_mask, "y1"].to_numpy()
-                side_start = gate_side * (gdx * (py - gy[0]) - gdy * (px - gx[0])) / glen
-                side_end = gate_side * (gdx * (y1_arr - gy[0]) - gdy * (x1_arr - gx[0])) / glen
-                going_east = side_end > side_start
-                izmit_east_bad[valid_segs.index[open_mask][matched & going_east]] = True
-                matched &= ~going_east
+            # İzmit Körfezi Kapısı'ndan (starts_on_entry=False) hiçbir segment başlayamaz;
+            # ayrıca kapıdan doğuya (körfez içine) doğru açılan yanlış segmentler tamamen elenir.
+            if not starts_on_entry and is_orig_side:
+                if code == "GATE-IZMIT":
+                    x1_arr = valid_segs.loc[open_mask, "x1"].to_numpy()
+                    y1_arr = valid_segs.loc[open_mask, "y1"].to_numpy()
+                    side_start = gate_side * (gdx * (py - gy[0]) - gdy * (px - gx[0])) / glen
+                    side_end = gate_side * (gdx * (y1_arr - gy[0]) - gdy * (x1_arr - gx[0])) / glen
+                    going_east = side_end > side_start
+                    izmit_east_bad[valid_segs.index[open_mask][matched & going_east]] = True
+                continue
 
             # Çanakkale Boğazı'na deterministik yaklaşan/ayrılan (<= 15 km, >= 5 kn, doğru yönde)
             if code == "GATE-CANAKKALE":
