@@ -731,10 +731,12 @@ def segment_trajectories(
     # Gate Proximity Snap + Çanakkale deterministik yönelim tamamlaması
     snapped_orig = 0
     snapped_dest = 0
-    for code, name, end_a, end_b, _, _ in VIRTUAL_GATES:
+    izmit_east_bad = np.zeros(len(valid_segs), dtype=bool)
+    for code, name, end_a, end_b, gate_side, _ in VIRTUAL_GATES:
         gate_snap_m = 2000.0 if code == "GATE-IZMIT" else 4000.0
         gx, gy = project_to_marmara_xy([end_a[0], end_b[0]], [end_a[1], end_b[1]])
         gdx, gdy = gx[1] - gx[0], gy[1] - gy[0]
+        glen = np.hypot(gdx, gdy)
         glen2 = gdx * gdx + gdy * gdy
         for is_orig_side, x_col, y_col, type_col, code_col, name_col, gap_val in [
             (True, "x0", "y0", "origin_type", "origin_port_code", "origin_port_name", "GAP_OR_ENTRY"),
@@ -748,6 +750,17 @@ def segment_trajectories(
             t = np.clip(((px - gx[0]) * gdx + (py - gy[0]) * gdy) / glen2, 0.0, 1.0)
             dist_to_gate = np.hypot(px - (gx[0] + t * gdx), py - (gy[0] + t * gdy))
             matched = dist_to_gate <= gate_snap_m
+
+            # İzmit Körfezi Kapısı'ndan segment yalnızca batıya (Marmara'ya) giderken açılabilir;
+            # doğuya (körfez içine) doğru başlayan bu yanlış segmentler elenir.
+            if code == "GATE-IZMIT" and is_orig_side:
+                x1_arr = valid_segs.loc[open_mask, "x1"].to_numpy()
+                y1_arr = valid_segs.loc[open_mask, "y1"].to_numpy()
+                side_start = gate_side * (gdx * (py - gy[0]) - gdy * (px - gx[0])) / glen
+                side_end = gate_side * (gdx * (y1_arr - gy[0]) - gdy * (x1_arr - gx[0])) / glen
+                going_east = side_end > side_start
+                izmit_east_bad[valid_segs.index[open_mask][matched & going_east]] = True
+                matched &= ~going_east
 
             # Çanakkale Boğazı'na deterministik yaklaşan/ayrılan (<= 15 km, >= 5 kn, doğru yönde)
             if code == "GATE-CANAKKALE":
@@ -808,10 +821,10 @@ def segment_trajectories(
     detour_bad = valid_segs["detour_ratio"].notna() & (valid_segs["detour_ratio"] > 2.5) & (valid_segs["segment_category"] != "PORT_ROUNDTRIP")
     speed_bad = valid_segs["speed_diff_kn"] > 5.0
     n_before_kin = len(valid_segs)
-    valid_segs = valid_segs[~(same_gate_bad | ist_near_port_bad | detour_bad | speed_bad)].copy().reset_index(drop=True)
+    valid_segs = valid_segs[~(same_gate_bad | ist_near_port_bad | izmit_east_bad | detour_bad | speed_bad)].copy().reset_index(drop=True)
     print(f"   Segment filtresi: {n_before_kin:,} -> {len(valid_segs):,} "
           f"(same_gate: {int(same_gate_bad.sum()):,}, ist_near_port<5km: {int(ist_near_port_bad.sum()):,}, "
-          f"detour>2.5: {int(detour_bad.sum()):,}, speed_diff>5kn: {int(speed_bad.sum()):,} elendi)")
+          f"izmit_east: {int(izmit_east_bad.sum()):,}, detour>2.5: {int(detour_bad.sum()):,}, speed_diff>5kn: {int(speed_bad.sum()):,} elendi)")
 
     duration_cols, duration_counts = flag_long_port_voyages(
         valid_segs, ports_df, ts_sec, ship_x, ship_y, nearest_port_idx,

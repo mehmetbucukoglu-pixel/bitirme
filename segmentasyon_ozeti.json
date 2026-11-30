@@ -10,21 +10,21 @@
     "min_route_voyages": 5
   },
   "toplam_temiz_nokta": 11177332,
-  "segment_ici_seyir_noktasi": 4804840,
+  "segment_ici_seyir_noktasi": 4761485,
   "liman_durusu_noktasi": 3177600,
   "demirleme_noktasi": 2919425,
-  "toplam_gecerli_segment": 12747,
-  "benzersiz_gemi_sayisi": 1825,
+  "toplam_gecerli_segment": 12635,
+  "benzersiz_gemi_sayisi": 1820,
   "kategori_dagilimi": {
     "PORT_TO_PORT": 5178,
     "PORT_ROUNDTRIP": 2814,
     "PORT_DEPARTURE": 882,
     "PORT_ARRIVAL": 865,
     "PORT_TO_GATE": 769,
-    "GATE_TO_PORT": 684,
+    "GATE_TO_PORT": 585,
     "GATE_TO_GATE": 485,
     "PARTIAL": 481,
-    "GATE_DEPARTURE": 301,
+    "GATE_DEPARTURE": 288,
     "GATE_ARRIVAL": 288
   },
   "sanal_kapi_gecisleri": {
