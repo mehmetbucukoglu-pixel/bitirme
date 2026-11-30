@@ -51,26 +51,11 @@ def add_working_tile_layers(fmap):
 
 def select_diverse_segments(df_cat, target_count, min_speed=2.5):
     """
-    Belirli bir kategoriden farklı gemilere (MMSI) öncelik vererek en temsili
-    ve net rotaya sahip 'target_count' adet segment seçer.
+    Belirli bir kategoriden tamamen rastgele (randomize) 'target_count' adet segment seçer.
     """
-    good = df_cat[
-        (df_cat["mean_speed_kn"] >= min_speed)
-        & (df_cat["point_count"] >= 20)
-        & (df_cat["duration_min"] >= 15.0)
-    ].sort_values(["point_count", "duration_min"], ascending=[False, False])
-
-    if len(good) < target_count:
-        good = df_cat.sort_values(["point_count", "duration_min"], ascending=[False, False])
-
-    # Önce her MMSI'dan en iyi 1-2 taneyi al ki hep aynı gemi tekrar etmesin
-    diverse_first = good.groupby("mmsi", as_index=False).head(2)
-    if len(diverse_first) >= target_count:
-        return diverse_first.head(target_count)
-
-    remaining = good.loc[~good.index.isin(diverse_first.index)]
-    combined = pd.concat([diverse_first, remaining], ignore_index=True)
-    return combined.head(target_count)
+    if len(df_cat) <= target_count:
+        return df_cat.sample(frac=1.0).reset_index(drop=True)
+    return df_cat.sample(n=target_count).reset_index(drop=True)
 
 
 def build_interactive_gallery_html(
@@ -129,6 +114,9 @@ def build_interactive_gallery_html(
             "lat": round(float(p["lat"]), 6),
             "lon": round(float(p["lon"]), 6),
             "radius_m": float(p.get("radius_m", port_radius_m)),
+            "semi_major_m": float(p.get("semi_major_m", p.get("radius_m", port_radius_m))),
+            "semi_minor_m": float(p.get("semi_minor_m", p.get("radius_m", port_radius_m))),
+            "angle_deg": float(p.get("angle_deg", 0.0)),
         })
     gates_json = [
         {"code": code, "name": name, "coords": [[a[1], a[0]], [b[1], b[0]]]}
@@ -198,6 +186,7 @@ def build_interactive_gallery_html(
             "start_time": str(r["start_time_utc"]),
             "end_time": str(r["end_time_utc"]),
             "duration_min": float(r["duration_min"]),
+            "pure_sailing_min": float(r.get("pure_sailing_min", max(0.0, float(r["duration_min"]) - float(r.get("anchorage_wait_min", 0.0))))),
             "point_count": int(r["point_count"]),
             "mean_speed": float(r["mean_speed_kn"]),
             "max_speed": float(r["max_speed_kn"]),
@@ -261,7 +250,7 @@ def build_interactive_gallery_html(
 <div id="sidebar">
   <div class="header">
     <h1>Marmara AIS Segmentasyon Galerisi (100 Örnek)</h1>
-    <p>43 Liman (Özel R) | 3 Sanal Kapı | Gap Bridge ≤ 60 dk | Demirleme Ara Durak</p>
+    <p>{len(ports_df)} Liman (Özel R) | 3 Sanal Kapı | Sınırsız Demir Köprüleme | Rastgele 100 Örnek</p>
   </div>
   <div class="nav-controls">
     <div class="filter-label">
@@ -303,17 +292,18 @@ def build_interactive_gallery_html(
       <div class="card-row"><span class="card-label">Gemi Segment No</span><span class="card-val" id="segNoText">-</span></div>
       <div class="card-row"><span class="card-label">Başlangıç (UTC)</span><span class="card-val" id="startText">-</span></div>
       <div class="card-row"><span class="card-label">Bitiş (UTC)</span><span class="card-val" id="endText">-</span></div>
-      <div class="card-row"><span class="card-label">Seyir Süresi</span><span class="card-val" id="durText">-</span></div>
+      <div class="card-row"><span class="card-label">Toplam Süre</span><span class="card-val" id="durText">-</span></div>
+      <div class="card-row"><span class="card-label">Net Seyir Süresi</span><span class="card-val" id="pureDurText">-</span></div>
+      <div class="card-row"><span class="card-label">Demirde Bekleme</span><span class="card-val" id="anchText">-</span></div>
       <div class="card-row"><span class="card-label">AIS Nokta Sayısı</span><span class="card-val" id="ptsText">-</span></div>
       <div class="card-row"><span class="card-label">Ort. / Maks. Hız</span><span class="card-val" id="spdText">-</span></div>
-      <div class="card-row"><span class="card-label">Demirde Bekleme</span><span class="card-val" id="anchText">-</span></div>
     </div>
     <div style="font-size:11.5px;font-weight:600;color:#cbd5e1;">Hız (SOG) Değişim Grafiği (knot)</div>
     <canvas id="spdChart" width="380" height="125"></canvas>
     <div class="card legend-box" style="margin-top:10px;">
       <div>🟢 <b>Yeşil Daire:</b> Kalkış Limanı</div>
       <div>🔴 <b>Kırmızı Daire:</b> Varış Limanı</div>
-      <div>🔵 <b>Mavi Daireler:</b> Diğer 43 Marmara Limanı (özel yarıçap)</div>
+      <div>🔵 <b>Mavi Daireler:</b> Diğer {len(ports_df)} Marmara Limanı (özel yarıçap)</div>
       <div>🟣 <b>Mor Çizgiler:</b> 3 Sanal Kapı (Çanakkale, İstanbul, İzmit)</div>
       <div>➖ <b>Kesikli Çizgiler:</b> Geminin Önceki/Sonraki Segmentleri</div>
     </div>
@@ -451,9 +441,10 @@ function renderCurrentSegment() {{
   document.getElementById('startText').textContent = seg.start_time.replace('+00:00', ' UTC');
   document.getElementById('endText').textContent = seg.end_time.replace('+00:00', ' UTC');
   document.getElementById('durText').textContent = `${{seg.duration_min.toFixed(1)}} dk (${{(seg.duration_min/60).toFixed(1)}} saat)`;
+  document.getElementById('pureDurText').textContent = `${{seg.pure_sailing_min.toFixed(1)}} dk (${{(seg.pure_sailing_min/60).toFixed(1)}} saat)`;
   document.getElementById('ptsText').textContent = seg.point_count;
   document.getElementById('spdText').textContent = `${{seg.mean_speed}} kn / ${{seg.max_speed}} kn`;
-  document.getElementById('anchText').textContent = seg.anchorage_wait_min > 0 ? `${{seg.anchorage_wait_min.toFixed(1)}} dk` : 'Yok (0 dk)';
+  document.getElementById('anchText').textContent = seg.anchorage_wait_min > 0 ? `${{seg.anchorage_wait_min.toFixed(1)}} dk (${{(seg.anchorage_wait_min/60).toFixed(1)}} saat)` : 'Yok (0 dk)';
 
   drawSpeedChart(seg.points);
 
@@ -475,13 +466,32 @@ function renderCurrentSegment() {{
     }}
 
     const r_m = p.radius_m || PORT_RADIUS_M;
-    L.circle([p.lat, p.lon], {{
-      radius: r_m,
-      color: color,
-      weight: weight,
-      fillColor: color,
-      fillOpacity: fillOp
-    }}).bindTooltip(`<b>${{prefix}}${{p.name}}</b> (${{p.code}})<br>Yarıçap: ${{r_m}} m`).addTo(portLayerGroup);
+    const a_m = p.semi_major_m || r_m;
+    const b_m = p.semi_minor_m || r_m;
+    if (Math.abs(a_m - b_m) > 1.0) {{
+      const rad = (p.angle_deg || 0) * Math.PI / 180.0;
+      const cosT = Math.cos(rad), sinT = Math.sin(rad);
+      const mPerLat = 111132.0;
+      const mPerLon = 111320.0 * Math.cos(p.lat * Math.PI / 180.0);
+      const poly = [];
+      for (let k = 0; k < 64; k++) {{
+        const th = (2 * Math.PI * k) / 64;
+        const ux = a_m * Math.cos(th), vy = b_m * Math.sin(th);
+        const dx = ux * cosT - vy * sinT;
+        const dy = ux * sinT + vy * cosT;
+        poly.push([p.lat + dy / mPerLat, p.lon + dx / mPerLon]);
+      }}
+      L.polygon(poly, {{ color: color, weight: weight, fillColor: color, fillOpacity: fillOp }})
+        .bindTooltip(`<b>${{prefix}}${{p.name}}</b> (${{p.code}})<br>Elips: ${{a_m}}m × ${{b_m}}m`).addTo(portLayerGroup);
+    }} else {{
+      L.circle([p.lat, p.lon], {{
+        radius: r_m,
+        color: color,
+        weight: weight,
+        fillColor: color,
+        fillOpacity: fillOp
+      }}).bindTooltip(`<b>${{prefix}}${{p.name}}</b> (${{p.code}})<br>Yarıçap: ${{r_m}} m`).addTo(portLayerGroup);
+    }}
   }});
   GATES.forEach(g => {{
     L.polyline(g.coords, {{ color: '#a855f7', weight: 3.5, dashArray: '8, 5' }})

@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Marmara Denizi Güncel Liman Haritası (42 Liman - v2)</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; display: flex; height: 100vh; overflow: hidden; background: #0f172a; color: #e2e8f0; }
+    #sidebar {
+      width: 340px;
+      background: #1e293b;
+      border-right: 1px solid #334155;
+      display: flex;
+      flex-direction: column;
+      z-index: 1000;
+    }
+    #sidebar-header {
+      padding: 16px;
+      border-bottom: 1px solid #334155;
+      background: #0f172a;
+    }
+    #sidebar-header h1 { font-size: 16px; font-weight: 600; color: #38bdf8; margin-bottom: 4px; }
+    #sidebar-header p { font-size: 12px; color: #94a3b8; }
+    #search-box {
+      width: 100%;
+      margin-top: 10px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid #475569;
+      background: #1e293b;
+      color: #f8fafc;
+      font-size: 13px;
+      outline: none;
+    }
+    #search-box:focus { border-color: #38bdf8; }
+    #port-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px;
+    }
+    .port-item {
+      padding: 10px 12px;
+      border-radius: 6px;
+      margin-bottom: 6px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .port-item:hover { border-color: #38bdf8; background: #172554; }
+    .port-item-title { font-size: 13px; font-weight: 600; color: #f1f5f9; display: flex; justify-content: space-between; align-items: center; }
+    .port-badge { font-size: 11px; padding: 2px 6px; border-radius: 4px; background: #0284c7; color: #fff; font-weight: 500; }
+    .port-item-sub { font-size: 11px; color: #94a3b8; margin-top: 4px; }
+    #map { flex: 1; height: 100%; }
+    .leaflet-popup-content { font-size: 13px; line-height: 1.5; color: #1e293b; }
+    .popup-title { font-weight: 700; font-size: 14px; color: #0f172a; margin-bottom: 4px; }
+    .popup-row { margin-bottom: 2px; }
+    .popup-label { font-weight: 600; color: #475569; }
+  </style>
+</head>
+<body>
+  <div id="sidebar">
+    <div id="sidebar-header">
+      <h1>Marmara Liman Ağı (v2)</h1>
+      <p>Toplam <span id="port-count">42</span> liman &bull; Limana özel yarıçap (<code>radius_m</code>)</p>
+      <input type="text" id="search-box" placeholder="Liman adı veya kodu ara..." />
+    </div>
+    <div id="port-list"></div>
+  </div>
+  <div id="map"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const ports = [
+      { code: "MRM-F004", name: "Biga–Değirmencik — İÇDAŞ-1", lat: 40.45124, lon: 27.14188, radius: 1000, merged: "F004", note: "önerilen merkez" },
+      { code: "MRM-F005", name: "Karabiga", lat: 40.409004, lon: 27.316509, radius: 2000, merged: "F005", note: "2R kuzey" },
+      { code: "MRM-F006", name: "Barbaros — Asyaport", lat: 40.9009, lon: 27.46922, radius: 2000, merged: "F006", note: "önerilen merkez" },
+      { code: "MRM-F007", name: "Tekirdağ — Ceyport", lat: 40.966446, lon: 27.508266, radius: 2000, merged: "F007", note: "1R kuzey; F008 silindi" },
+      { code: "MRM-F009", name: "Marmara Adası", lat: 40.583382, lon: 27.555905, radius: 650, merged: "F009", note: "1R doğu, 650m" },
+      { code: "MRM-F042", name: "Marmara Adası Kuzey — Saraylar", lat: 40.66, lon: 27.662, radius: 1000, merged: "YENI", note: "veri kümesinden" },
+      { code: "MRM-F010", name: "Erdek", lat: 40.39394, lon: 27.79109, radius: 2000, merged: "F010", note: "önerilen merkez" },
+      { code: "MRM-F011", name: "Marmara Ereğlisi (Martaş + BOTAŞ + #162)", lat: 40.972957, lon: 27.956807, radius: 2750, merged: "F011+F014+C162", note: "F011+F014+#162 birleşimi" },
+      { code: "MRM-F012", name: "Bandırma (Çelebi + WPI)", lat: 40.36614, lon: 27.96853, radius: 2500, merged: "F012+F013", note: "F012 önerilen merkez" },
+      { code: "MRM-F015", name: "Silivri", lat: 41.073016, lon: 28.241562, radius: 650, merged: "F015", note: "2R kuzeybatı, 650m" },
+      { code: "MRM-F016", name: "Ambarlı (Marport + WPI)", lat: 40.963889, lon: 28.673611, radius: 2000, merged: "F016+F017", note: "F016 merkezi" },
+      { code: "MRM-F018", name: "Mudanya", lat: 40.383372, lon: 28.871557, radius: 650, merged: "F018", note: "2R batı, 650m" },
+      { code: "MRM-F019", name: "Zeytinburnu — Zeyport", lat: 40.98002, lon: 28.892392, radius: 650, merged: "F019", note: "1R batı, 650m" },
+      { code: "MRM-F023", name: "İstinye", lat: 41.116667, lon: 29.05, radius: 650, merged: "F023", note: "650m (boğaz kapısı kuzeyi)" },
+      { code: "MRM-F024", name: "Gemlik (Borusan + Gemport + WPI)", lat: 40.416698, lon: 29.094109, radius: 3000, merged: "F024+F025+F026", note: "F024 dairesinin en batı noktası" },
+      { code: "MRM-F028", name: "Yalova", lat: 40.66134, lon: 29.27585, radius: 650, merged: "F028", note: "önerilen merkez" },
+      { code: "MRM-F029", name: "Pendik–Tuzla (DFDS + Tuzla)", lat: 40.846064, lon: 29.273734, radius: 2000, merged: "F027+F029", note: "önerilen merkezler, F029 %65" },
+      { code: "MRM-F030", name: "Taşköprü — Aksa Akrilik", lat: 40.688599, lon: 29.418572, radius: 1500, merged: "F030", note: "önceki merkez + 1km güney, 1500m" },
+      { code: "MRM-F043", name: "Altınova Tersaneler Bölgesi (+ #37)", lat: 40.7235, lon: 29.489, radius: 2800, merged: "YENI+C037", note: "F043 + küme #37 birleşimi" },
+      { code: "MRM-F031", name: "Gebze–Dilovası (Kaba Burnu + Yılport Gebze + Gebze)", lat: 40.776186, lon: 29.539457, radius: 2500, merged: "F031+F032+F033", note: "medyan + 1km kuzey" },
+      { code: "MRM-F034", name: "Tavşancıl — Kroman", lat: 40.78413, lon: 29.601884, radius: 1200, merged: "F034", note: "2R, 60° kuzeydoğu" },
+      { code: "MRM-F036", name: "Yarımca–Körfez — Yılport Körfez", lat: 40.777133, lon: 29.755238, radius: 4000, merged: "F036", note: "4R doğu + 1km kuzeydoğu" },
+      { code: "MRM-F037", name: "Gölcük Burnu", lat: 40.72629, lon: 29.82126, radius: 650, merged: "F037", note: "önerilen merkez, 650m" },
+      { code: "MRM-F038", name: "Derince (Burun + Koruma Klor)", lat: 40.752152, lon: 29.835045, radius: 1500, merged: "F038+F039", note: "medyan + 500m kuzey" },
+      { code: "MRM-F040", name: "Başiskele–Sepetlipınar — Autoport", lat: 40.718867, lon: 29.868835, radius: 2000, merged: "F040", note: "önerilen merkez + 1km güney" },
+      { code: "MRM-F041", name: "İzmit", lat: 40.75927, lon: 29.921, radius: 650, merged: "F041", note: "önerilen merkez" },
+      { code: "MRM-F044", name: "Yeni Liman/İskele (Küme #3)", lat: 40.9988, lon: 28.9585, radius: 650, merged: "C003", note: "harita küme #3 (650m)" },
+      { code: "MRM-F045", name: "Yeni Liman/İskele (Küme #4)", lat: 40.875, lon: 29.1277, radius: 650, merged: "C004", note: "harita küme #4 (650m)" },
+      { code: "MRM-F046", name: "Yeni Liman/İskele (Küme #6)", lat: 40.881, lon: 29.0711, radius: 650, merged: "C006", note: "harita küme #6 (650m)" },
+      { code: "MRM-F047", name: "Yeni Liman/İskele (Küme #10)", lat: 40.9514, lon: 29.0931, radius: 650, merged: "C010", note: "harita küme #10 (650m)" },
+      { code: "MRM-F048", name: "Yeni Liman/İskele (Küme #16)", lat: 40.8781, lon: 29.1008, radius: 650, merged: "C016", note: "harita küme #16 (650m)" },
+      { code: "MRM-F049", name: "Yeni Liman/İskele (Küme #27)", lat: 40.9751, lon: 29.0357, radius: 650, merged: "C027", note: "harita küme #27 (650m)" },
+      { code: "MRM-F050", name: "Yeni Liman/İskele (Küme #43)", lat: 40.9695, lon: 28.8754, radius: 650, merged: "C043", note: "harita küme #43 (650m)" },
+      { code: "MRM-F051", name: "Yeni Liman/İskele (Küme #45)", lat: 40.7674, lon: 29.4252, radius: 650, merged: "C045", note: "harita küme #45 (650m)" },
+      { code: "MRM-F052", name: "Yeni Liman/İskele (Küme #59)", lat: 40.9423, lon: 29.1029, radius: 650, merged: "C059", note: "harita küme #59 (650m)" },
+      { code: "MRM-F053", name: "Yeni Liman/İskele (Küme #63)", lat: 40.448, lon: 28.015, radius: 650, merged: "C063", note: "harita küme #63 (650m)" },
+      { code: "MRM-F054", name: "Yeni Liman/İskele (Küme #66)", lat: 40.9176, lon: 29.1285, radius: 650, merged: "C066", note: "harita küme #66 (650m)" },
+      { code: "MRM-F055", name: "Yeni Liman/İskele (Küme #84)", lat: 40.8726, lon: 29.236, radius: 650, merged: "C084", note: "harita küme #84 (650m)" },
+      { code: "MRM-F056", name: "Yeni Liman/İskele (Küme #87)", lat: 40.8145, lon: 29.3171, radius: 650, merged: "C087", note: "harita küme #87 (650m)" },
+      { code: "MRM-F057", name: "Yeni Liman/İskele (Küme #133)", lat: 40.7565, lon: 29.3646, radius: 650, merged: "C133", note: "harita küme #133 (650m)" },
+      { code: "MRM-F058", name: "Yeni Liman/İskele (Küme #139)", lat: 40.7538, lon: 29.3918, radius: 650, merged: "C139", note: "harita küme #139 (650m)" },
+      { code: "MRM-F059", name: "Yeni Liman/İskele (Küme #147)", lat: 40.8126, lon: 29.2966, radius: 650, merged: "C147", note: "harita küme #147 (650m)" }
+    ];
+
+    const map = L.map("map").setView([40.72, 28.55], 9);
+    const satelliteLayer = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+      attribution: "Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics",
+      maxZoom: 18
+    }).addTo(map);
+
+    const voyagerLayer = L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+      attribution: '&copy; OpenStreetMap &copy; CARTO',
+      maxZoom: 18
+    });
+
+    const portsLayer = L.layerGroup().addTo(map);
+    const gatesLayer = L.layerGroup().addTo(map);
+    const boundsLayer = L.layerGroup().addTo(map);
+
+    // 1. IHO Marmara Denizi Sınır Kutusu (02_physical_and_alpha_cleaning.py)
+    const marmaraBounds = [[39.998917, 26.1742], [41.232944, 29.9422]];
+    L.rectangle(marmaraBounds, {
+      color: "#ef4444",
+      weight: 2,
+      dashArray: "8, 6",
+      fill: false
+    }).bindPopup(`
+      <div class="popup-title">IHO Marmara Denizi Sınır Kutusu</div>
+      <div class="popup-row"><span class="popup-label">Enlem:</span> 39.9989° N – 41.2329° N</div>
+      <div class="popup-row"><span class="popup-label">Boylam:</span> 26.1742° E – 29.9422° E</div>
+    `).addTo(boundsLayer);
+
+    // 2. Sanal Kapılar / Virtual Gates (03_trajectory_segmentation.py)
+    const virtualGates = [
+      { code: "GATE-CANAKKALE", name: "Çanakkale Boğazı Kapısı", a: [40.56754, 26.99651], b: [40.44217, 27.07985], note: "Giriş/çıkışta segment başlatır" },
+      { code: "GATE-ISTANBUL", name: "İstanbul Boğazı Kapısı", a: [41.02112, 28.95296], b: [40.99345, 29.02600], note: "Giriş/çıkışta segment başlatır" },
+      { code: "GATE-IZMIT", name: "İzmit Körfezi Kapısı", a: [40.78865, 29.50841], b: [40.71913, 29.51127], note: "Körfez geçiş kapısı" }
+    ];
+
+    virtualGates.forEach(g => {
+      L.polyline([g.a, g.b], {
+        color: "#10b981",
+        weight: 4,
+        opacity: 0.9
+      }).bindPopup(`
+        <div class="popup-title">${g.name}</div>
+        <div class="popup-row"><span class="popup-label">Kod:</span> ${g.code}</div>
+        <div class="popup-row"><span class="popup-label">Uç A:</span> ${g.a[0].toFixed(5)}, ${g.a[1].toFixed(5)}</div>
+        <div class="popup-row"><span class="popup-label">Uç B:</span> ${g.b[0].toFixed(5)}, ${g.b[1].toFixed(5)}</div>
+        <div class="popup-row"><span class="popup-label">Not:</span> ${g.note}</div>
+      `).addTo(gatesLayer);
+    });
+
+    L.control.layers({
+      "Uydu Görüntüsü": satelliteLayer,
+      "Standart Harita": voyagerLayer
+    }, {
+      "Limanlar (42)": portsLayer,
+      "Sanal Kapılar (Gates)": gatesLayer,
+      "IHO Konum Sınırı": boundsLayer
+    }, { collapsed: false }).addTo(map);
+
+    const markers = {};
+    const listContainer = document.getElementById("port-list");
+    const searchBox = document.getElementById("search-box");
+
+    function renderPorts(filterText = "") {
+      listContainer.innerHTML = "";
+      const q = filterText.trim().toLowerCase();
+      const filtered = ports.filter(p =>
+        p.name.toLowerCase().includes(q) ||
+        p.code.toLowerCase().includes(q) ||
+        p.note.toLowerCase().includes(q)
+      );
+      document.getElementById("port-count").textContent = filtered.length;
+
+      filtered.forEach(p => {
+        const item = document.createElement("div");
+        item.className = "port-item";
+        item.innerHTML = `
+          <div class="port-item-title">
+            <span>${p.name}</span>
+            <span class="port-badge">${p.radius} m</span>
+          </div>
+          <div class="port-item-sub">${p.code} &bull; ${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}</div>
+        `;
+        item.addEventListener("click", () => {
+          map.setView([p.lat, p.lon], 13);
+          markers[p.code].openPopup();
+        });
+        listContainer.appendChild(item);
+      });
+    }
+
+    ports.forEach(p => {
+      L.circle([p.lat, p.lon], {
+        radius: p.radius,
+        color: "#0284c7",
+        weight: 1.5,
+        fillColor: "#38bdf8",
+        fillOpacity: 0.2
+      }).addTo(portsLayer);
+
+      const m = L.circleMarker([p.lat, p.lon], {
+        radius: 5,
+        color: "#0f172a",
+        weight: 1.5,
+        fillColor: "#f59e0b",
+        fillOpacity: 1
+      }).addTo(portsLayer);
+
+      m.bindPopup(`
+        <div class="popup-title">${p.name}</div>
+        <div class="popup-row"><span class="popup-label">Kod:</span> ${p.code}</div>
+        <div class="popup-row"><span class="popup-label">Yarıçap (radius_m):</span> ${p.radius} m</div>
+        <div class="popup-row"><span class="popup-label">Koordinat:</span> ${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}</div>
+        <div class="popup-row"><span class="popup-label">Birleşim:</span> ${p.merged}</div>
+        <div class="popup-row"><span class="popup-label">Not:</span> ${p.note}</div>
+      `);
+
+      markers[p.code] = m;
+    });
+
+    searchBox.addEventListener("input", (e) => renderPorts(e.target.value));
+    renderPorts();
+  </script>
+</body>
+</html>

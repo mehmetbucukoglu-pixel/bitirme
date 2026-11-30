@@ -1,6 +1,6 @@
 # Proje Asistanı Yönergesi (AI Onboarding)
 
-Bu depoda çalışmaya başlamadan önce **ilk olarak** [`PROJE_ORTAK_DOKUMAN.md`](PROJE_ORTAK_DOKUMAN.md) dosyasını (özellikle **9. Güncel Kararlar ve Metodoloji Değişiklikleri** bölümünü) ve sunum özeti için [`ARA_SUNUM_YOL_HARITASI.md`](ARA_SUNUM_YOL_HARITASI.md) dosyasını okuyun.
+Bu depoda çalışmaya başlamadan önce **ilk olarak** [`DATA_CONTRACT.md`](DATA_CONTRACT.md) (kesin CSV şemaları, eğitim filtresi ve 3 kişilik ekip dosya sahipliği), [`PROJE_ORTAK_DOKUMAN.md`](PROJE_ORTAK_DOKUMAN.md) (özellikle **9. Güncel Kararlar ve Metodoloji Değişiklikleri** bölümü), aktif geliştirme planı için [`SEGMENTASYON_IYILESTIRME_PLANI.md`](SEGMENTASYON_IYILESTIRME_PLANI.md) ve sunum özeti için [`ARA_SUNUM_YOL_HARITASI.md`](ARA_SUNUM_YOL_HARITASI.md) dosyalarını okuyun.
 
 Özet kurallar:
 - Orijinal `Marmara_Final_Liman_Listesi.xlsx` dosyasını değiştirmeyin; güncel 42 limanlı liste `Marmara_Liman_Listesi_v2.csv` (`06_build_port_list_v2.py` ile üretilir) üzerinden çalışır (limana özel `radius_m`, normalize mesafe `dist_m / radius_m`).

@@ -1,40 +1,40 @@
 {
-  "toplam_aralik_sayisi": 10644958,
+  "toplam_aralik_sayisi": 11173981,
   "kantiller": {
     "p50.0": {
-      "saniye": 12.0,
-      "dakika": 0.2
+      "saniye": 11.0,
+      "dakika": 0.18
     },
     "p75.0": {
-      "saniye": 31.0,
-      "dakika": 0.52
+      "saniye": 30.0,
+      "dakika": 0.5
     },
     "p90.0": {
       "saniye": 180.0,
       "dakika": 3.0
     },
     "p95.0": {
-      "saniye": 358.0,
-      "dakika": 5.97
+      "saniye": 329.0,
+      "dakika": 5.48
     },
     "p98.0": {
-      "saniye": 538.0,
-      "dakika": 8.97
+      "saniye": 478.0,
+      "dakika": 7.97
     },
     "p99.0": {
-      "saniye": 721.0,
-      "dakika": 12.02
+      "saniye": 720.0,
+      "dakika": 12.0
     },
     "p99.5": {
-      "saniye": 1257.0,
-      "dakika": 20.95
+      "saniye": 1083.0,
+      "dakika": 18.05
     },
     "p99.9": {
-      "saniye": 4976.0,
-      "dakika": 82.93
+      "saniye": 4679.0,
+      "dakika": 77.98
     }
   },
-  "onerilen_esik_p98_dakika": 8.97,
-  "onerilen_esik_p99_dakika": 12.02,
+  "onerilen_esik_p98_dakika": 7.97,
+  "onerilen_esik_p99_dakika": 12.0,
   "grafik_dosyasi": "delta_t_histogram.png"
 }

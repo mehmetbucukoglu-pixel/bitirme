@@ -463,7 +463,11 @@ def apply_physical_and_alpha_cleaning(
 
     is_alpha_outlier = both_sog_reported & ((delta_v_signed < q_lower) | (delta_v_signed > q_upper))
 
-    # Anomali maskesi
+    # Alpha-Method artık satır silmez; sinyal sürekliliğini korumak için flag olarak eklenir.
+    df["alpha_outlier_flag"] = is_alpha_outlier
+    df["delta_v_signed"] = np.round(np.where(both_sog_reported, delta_v_signed, np.nan), 3)
+
+    # Anomali maskesi (yalnızca kesin fiziksel/geometrik hatalar elenir)
     is_suspicious = (
         time_conflict_mask
         | pos_spike
@@ -472,7 +476,6 @@ def apply_physical_and_alpha_cleaning(
         | is_max_speed_exceeded
         | is_lateral_accel_exceeded
         | is_linear_accel_exceeded
-        | is_alpha_outlier
     )
 
     total_suspicious = int(is_suspicious.sum())
@@ -486,7 +489,7 @@ def apply_physical_and_alpha_cleaning(
         ("6. Fiziksel Hız / Mesafe Sınırı", "V_max > 50 knot veya Mesafe > V_max * dt + 100m", int((is_max_speed_exceeded | unresolved_geom).sum()), "Fiziksel 50 knot üst sınırını aşan sıçramalar."),
         ("7. Yanal İvme & Dönüş Hızı", "a_lat > 1.0 m/s² veya w_calc > w_max(v)", int(is_lateral_accel_exceeded.sum()), "Geminin dönüş manevrası fiziksel merkezcil kuvvet sınırı."),
         ("8. Çizgisel İvme Sınırı", "a_tangential > 1.0 m/s² (~1.94 knot/sn)", int(is_linear_accel_exceeded.sum()), "Motor gücüyle hızlanma/yavaşlama ivme sınırı."),
-        ("9. Alpha-Method İstatistiği", f"Delta v < {q_lower:.2f} kn veya > {q_upper:.2f} kn", int(is_alpha_outlier.sum()), "%95 güven aralığının dışındaki sensör-konum uyuşmazlığı."),
+        ("9. Alpha-Method (FLAG - Silinmedi)", f"Delta v < {q_lower:.2f} kn veya > {q_upper:.2f} kn", int(is_alpha_outlier.sum()), "%95 güven aralığı dışı: sinyal bütünlüğü için SİLİNMEDİ, alpha_outlier_flag=True işaretlendi."),
         ("10. Tamamlanamayan Eksik Hız", "Sensör Hızı Boş/102.3 ve Mesafe Hesabı Uygun Değil", int(unfilled_missing_speed.sum()), "Konumdan hız türetilemeyen eksik hız kayıtları."),
     ]
 
@@ -565,7 +568,7 @@ def apply_physical_and_alpha_cleaning(
     # Temiz veriyi diske kaydet
     out_cols = [
         "mmsi", "timestamp", "latitude", "longitude", "x_m", "y_m",
-        "speed", "course", "heading"
+        "speed", "course", "heading", "alpha_outlier_flag", "delta_v_signed"
     ]
     out_cols = [c for c in out_cols if c in df.columns]
 
